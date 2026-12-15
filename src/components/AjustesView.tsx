@@ -1413,15 +1413,16 @@ export function AjustesView({ demo }: { demo: DemoData | null }) {
               Sesión iniciada como <b style={{ color: "var(--text)" }}>{user.email}</b>.
             </p>
             <p style={{ color: "var(--ink2)", fontSize: ".92rem", margin: ".3rem 0 0" }}>
-              Tu plan actual es <b style={{ color: "var(--text)" }}>{form.plan}</b> (se cambia
-              en Planes).
+              Tu cuenta es <b style={{ color: "var(--text)" }}>gratuita</b> y
+              tiene todas las funciones desbloqueadas (apoyo voluntario y
+              organizadores en Planes y apoyo).
               {demo ? (
                 <>
                   {" "}Tu número de registro es el{" "}
                   <b style={{ color: "var(--text)" }}>{demo.userNumber}</b> y tu código de
                   referido es{" "}
                   <b className="mono" style={{ color: "var(--text)" }}>{demo.refCode}</b> (tu
-                  enlace está en Planes).
+                  enlace está en Planes y apoyo).
                 </>
               ) : null}
             </p>

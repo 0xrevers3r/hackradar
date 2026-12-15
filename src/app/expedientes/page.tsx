@@ -1,5 +1,5 @@
 /* /expedientes (Server Component): resuelve ?demo=1 y pasa los datos
-   (incluido el plan, que decide el bloqueo) al contenido interactivo. */
+   al contenido interactivo. Gratis para cualquier cuenta registrada. */
 
 import { Suspense } from "react";
 import type { Metadata } from "next";

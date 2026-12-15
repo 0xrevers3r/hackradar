@@ -87,7 +87,7 @@ function sessionViewModel(
     name: local.name ?? str(meta.name) ?? "",
     handle: local.handle ?? str(meta.handle) ?? "",
     bio: local.bio ?? "",
-    plan: local.plan ?? str(meta.plan) ?? "Free",
+    plan: "Gratis",
     color: local.color ?? "",
     photo: local.photo ?? "",
     banner: local.banner ?? "",

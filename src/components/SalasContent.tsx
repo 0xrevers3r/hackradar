@@ -1,5 +1,5 @@
 /* Salas de reuniones: crear salas (con enlace de reunión y
-   opción privada de plan Medio), chat y agenda de pendientes.
+   opción privada gratis para cualquier cuenta), chat y agenda.
    - Demo (?demo=1) o sin conexión: todo en memoria en esta
      visita; nada se guarda en el servidor.
    - Servidor: las salas se leen de la tabla `rooms` (RLS: públicas
@@ -170,11 +170,12 @@ function SalasLocal({ demo }: { demo: DemoData | null }) {
               onChange={(e) => setIsPrivate(e.target.checked)}
               style={{ width: "1.5rem", height: "1.5rem" }}
             />
-            Sala privada <span className="tag">Plan Medio</span>
+            Sala privada <span className="tag">Gratis</span>
           </label>
           <p className="hint">
-            Las salas privadas son parte del plan Medio. Las salas normales
-            funcionan con el plan gratuito. <a href="/planes">Ver planes</a>
+            Las salas privadas son gratis, como todo HackRadar para
+            usuarios: solo su creador y quienes escriben en ella ven su
+            chat. <a href="/planes">Ver planes y apoyo</a>
           </p>
           <div className="form-actions">
             <Button onClick={createRoom}>Crear sala</Button>
@@ -350,11 +351,12 @@ function SalasServidor() {
               onChange={(e) => setIsPrivate(e.target.checked)}
               style={{ width: "1.5rem", height: "1.5rem" }}
             />
-            Sala privada <span className="tag">Plan Medio</span>
+            Sala privada <span className="tag">Gratis</span>
           </label>
           <p className="hint">
-            Las salas privadas son parte del plan Medio. Las salas normales
-            funcionan con el plan gratuito. <a href="/planes">Ver planes</a>
+            Las salas privadas son gratis, como todo HackRadar para
+            usuarios: solo su creador y quienes escriben en ella ven su
+            chat. <a href="/planes">Ver planes y apoyo</a>
           </p>
           <div className="form-actions">
             <Button onClick={() => void createRoom()} disabled={creating}>

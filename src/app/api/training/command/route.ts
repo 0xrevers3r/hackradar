@@ -37,7 +37,6 @@ function errorStatus(error: string): number {
       return 400;
     case "not_found":
       return 404;
-    case "plan_required":
     case "locked":
       return 403;
     case "rate_limited":

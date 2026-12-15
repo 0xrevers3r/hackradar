@@ -1,15 +1,14 @@
 /* Expedientes: archivo de logros raros (CTF, Sherlocks, proyectos).
-   SOLO planes Medio y Avanzado: con plan Free o Básico —o sin sesión
-   que permita comprobar el plan— se muestra el bloqueo con honestidad
-   y el enlace a Planes. En demo el plan es Avanzado, así que el
-   archivo se abre con el writeup HackTheBox — Cap.
+   Gratis para cualquier cuenta registrada, sin niveles de pago: en
+   línea solo se pide sesión iniciada, porque el archivo es personal.
+   En demo el archivo se abre con el writeup HackTheBox — Cap.
    En línea (Supabase, con anon key y RLS): NO hay tabla de
    expedientes ni formulario de subida; el archivo se deriva de lo
    que el usuario ya hizo: sus hallazgos en `cve_findings`, sus
    resultados en `hackathon_results` y sus retos resueltos en
    `ctf_solves` (con los datos del reto desde la vista pública
    `ctf_challenges_public`, sin flag_hash). Sin Supabase configurado
-   se mantiene el bloqueo honesto de antes. */
+   el formulario local sigue abierto y avisa que nada se guarda. */
 
 "use client";
 
@@ -22,12 +21,7 @@ import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/components/localProfile";
 import { useSessionUser } from "@/components/useSessionUser";
 import type { DemoData, DemoExpediente } from "@/lib/demo";
-import type {
-  CtfSolve,
-  CveFinding,
-  HackathonResult,
-  PlanId,
-} from "@/lib/types";
+import type { CtfSolve, CveFinding, HackathonResult } from "@/lib/types";
 
 export const EXP_KINDS = [
   "CTF",
@@ -41,20 +35,6 @@ export const EXP_KINDS = [
   "Otro",
 ];
 const EXP_DIFFS = ["Baja", "Media", "Alta", "Extrema"];
-
-const PLAN_RANK: Record<string, number> = {
-  Free: 0,
-  "Básico": 1,
-  Medio: 2,
-  Avanzado: 3,
-};
-
-const PLAN_LABEL: Record<string, string> = {
-  free: "Free",
-  basico: "Básico",
-  medio: "Medio",
-  avanzado: "Avanzado",
-};
 
 function severityToDifficulty(sev: string): string {
   if (sev === "critica") return "Extrema";
@@ -89,8 +69,6 @@ export function ExpedientesContent({ demo }: { demo: DemoData | null }) {
   const [notice, setNotice] = useState("");
 
   /* --------------------------- Modo en línea --------------------------- */
-  const [planId, setPlanId] = useState<PlanId | null>(null);
-  const [planChecked, setPlanChecked] = useState(false);
   const [derived, setDerived] = useState<DemoExpediente[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -231,55 +209,11 @@ export function ExpedientesContent({ demo }: { demo: DemoData | null }) {
   useEffect(() => {
     if (!online || sessionLoading || !user) return;
     const userId = user.id;
-    let mounted = true;
-    async function checkPlan() {
-      const supabase = createClient();
-      try {
-        const { data } = await supabase
-          .from("profiles")
-          .select("plan")
-          .eq("id", userId)
-          .maybeSingle();
-        if (!mounted) return;
-        setPlanId((data as { plan: PlanId } | null)?.plan ?? "free");
-        setPlanChecked(true);
-      } catch {
-        if (!mounted) return;
-        setPlanId("free");
-        setPlanChecked(true);
-      }
-    }
-    void checkPlan();
-    return () => {
-      mounted = false;
-    };
-  }, [online, user, sessionLoading]);
-
-  useEffect(() => {
-    if (!online || !planChecked || !user) return;
-    if (planId !== "medio" && planId !== "avanzado") return;
-    const userId = user.id;
     async function loadInitial() {
       await loadDerived(userId);
     }
     void loadInitial();
-  }, [online, planChecked, planId, user, loadDerived]);
-
-  /* ------------------------------ Plan ------------------------------ */
-  const plan: string | null = demoMode
-    ? (demo?.profile.plan ?? null)
-    : online
-      ? planChecked
-        ? (PLAN_LABEL[planId ?? "free"] ?? "Free")
-        : null
-      : null;
-  const unlocked =
-    plan !== null && (PLAN_RANK[plan] ?? 0) >= PLAN_RANK.Medio;
-  /* En línea el plan aún no se comprobó: no se decide todavía.
-     Sin sesión y con la sesión ya resuelta, no hay nada que
-     esperar: se muestra el bloqueo con el botón de login. */
-  const deciding =
-    online && !planChecked && (sessionLoading || user !== null);
+  }, [online, sessionLoading, user, loadDerived]);
 
   function createExpediente() {
     const t = title.trim();
@@ -314,19 +248,19 @@ export function ExpedientesContent({ demo }: { demo: DemoData | null }) {
     );
   }
 
-  if (deciding) {
+  if (online && sessionLoading) {
     return (
       <>
         <SectionHeader
           title="Expedientes"
-          desc={demoMode ? "Sube tus CTF, Sherlocks, máquinas y proyectos: tu archivo personal de práctica y rareza." : "Tu archivo personal se forma con tus retos CTF resueltos, hallazgos CVE y resultados de hackatón."}
+          desc="Tu archivo personal se forma con tus retos CTF resueltos, hallazgos CVE y resultados de hackatón."
         />
-        <p className="hint">Comprobando tu plan…</p>
+        <p className="hint">Cargando tu archivo…</p>
       </>
     );
   }
 
-  if (!unlocked) {
+  if (online && !user) {
     return (
       <>
         <SectionHeader
@@ -335,14 +269,14 @@ export function ExpedientesContent({ demo }: { demo: DemoData | null }) {
         />
         <div className="card">
           <h3 style={{ fontSize: "1.05rem" }}>
-            Expedientes es de los planes Medio y Avanzado
+            Expedientes es gratis: solo inicia sesión
           </h3>
           <p style={{ color: "var(--muted)", fontSize: ".93rem" }}>
-            Aquí es donde subes lo que resuelves y construyes fuera de la
-            app: competencias <b>CTF</b>, <b>Sherlocks</b> de investigación,
-            máquinas de laboratorio, writeups externos y tus proyectos más
-            extraños. Cada subida activa tu racha y queda guardada como tu
-            portafolio.
+            Aquí queda lo que resuelves y construyes: competencias{" "}
+            <b>CTF</b>, <b>Sherlocks</b> de investigación, máquinas de
+            laboratorio, writeups externos y tus proyectos más extraños.
+            Como todo HackRadar para usuarios, no cuesta nada: tu archivo
+            es personal, así que solo necesitas tu cuenta.
           </p>
           <div className="rowtags">
             {EXP_KINDS.map((k) => (
@@ -351,39 +285,15 @@ export function ExpedientesContent({ demo }: { demo: DemoData | null }) {
               </span>
             ))}
           </div>
-          <p style={{ color: "var(--muted)", fontSize: ".93rem" }}>
-            Con <b>Free</b> y <b>Básico</b> el archivo permanece cerrado. Al
-            pasar a <b>Medio</b> o <b>Avanzado</b> se abre el formulario
-            completo.
-            {online && !user
-              ? " Inicia sesión para comprobar tu plan."
-              : online && user
-                ? ` Tu plan actual es ${plan}.`
-                : plan === null
-                  ? " Ahora mismo no hay sesión iniciada, así que no se puede comprobar tu plan: la conexión con Supabase aún no está."
-                  : ` Tu plan actual es ${plan}.`}
-          </p>
           <div className="form-actions">
-            {online && !user ? (
-              <Button href="/login?next=/expedientes">Iniciar sesión</Button>
-            ) : null}
-            <Button href="/planes" variant="accent">
-              Ver planes Medio y Avanzado
+            <Button href="/login?next=/expedientes" variant="accent">
+              Iniciar sesión
+            </Button>
+            <Button href="/registro" variant="ghost">
+              Crear cuenta gratis
             </Button>
           </div>
         </div>
-        {exps.length > 0 ? (
-          <div className="card flat">
-            <h3 style={{ fontSize: "1rem" }}>
-              Ya tienes {exps.length} expediente{exps.length > 1 ? "s" : ""}{" "}
-              guardado{exps.length > 1 ? "s" : ""}
-            </h3>
-            <p className="hint">
-              Siguen guardados. Vuelven a mostrarse completos en cuanto tu
-              plan sea Medio o Avanzado.
-            </p>
-          </div>
-        ) : null}
       </>
     );
   }
@@ -397,7 +307,7 @@ export function ExpedientesContent({ demo }: { demo: DemoData | null }) {
         title="Expedientes"
         desc="Sube tus CTF, Sherlocks, máquinas y proyectos: tu archivo personal de práctica y rareza."
         actions={
-          demoMode ? (
+          !online ? (
             <Button variant="accent" ariaExpanded={showForm} onClick={() => setShowForm((v) => !v)}>
               + Subir expediente
             </Button>
@@ -427,7 +337,8 @@ export function ExpedientesContent({ demo }: { demo: DemoData | null }) {
           </div>
         </div>
         <p className="hint" style={{ margin: ".6rem 0 0" }}>
-          Plan {plan} · Lo raro pesa más en tu portafolio: un proyecto raro,
+          Gratis, como todo HackRadar para usuarios. Lo raro pesa más en
+          tu portafolio: un proyecto raro,
           una IA hackeada o un zero-day dicen mucho más de ti que diez
           máquinas fáciles.
           {online
@@ -436,7 +347,7 @@ export function ExpedientesContent({ demo }: { demo: DemoData | null }) {
         </p>
       </div>
 
-      {showForm && demoMode ? (
+      {showForm && !online ? (
         <div className="card">
           <label htmlFor="eKind">Tipo de expediente *</label>
           <select

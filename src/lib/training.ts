@@ -91,7 +91,6 @@ export interface TrainingCourse {
   level: string;
   duration_minutes: number;
   objective: string;
-  plan_required: string;
   order_index: number;
 }
 
@@ -193,7 +192,7 @@ export async function loadTrainingCourses(
   const { data, error } = await supabase
     .from("training_courses")
     .select(
-      "id,slug,title,description,category,level,duration_minutes,objective,plan_required,order_index",
+      "id,slug,title,description,category,level,duration_minutes,objective,order_index",
     )
     .order("order_index");
   if (error) {
@@ -300,7 +299,7 @@ export async function loadTrainingActivityDates(
 }
 
 /** Mensaje en español para cada error que devuelve la API. */
-function commandErrorMessage(error: string, required?: string): string {
+function commandErrorMessage(error: string): string {
   switch (error) {
     case "not_authenticated":
       return "Inicia sesión para practicar en la terminal.";
@@ -308,8 +307,6 @@ function commandErrorMessage(error: string, required?: string): string {
       return "Comando inválido.";
     case "not_found":
       return "Esa lección ya no existe en el servidor.";
-    case "plan_required":
-      return `Esta lección necesita el plan ${required ?? "de pago"}. Puedes ver los planes en /planes.`;
     case "locked":
       return "Completa la lección anterior para desbloquear esta.";
     case "rate_limited":
@@ -355,17 +352,10 @@ export async function submitTrainingCommand(
   if (!response.ok || !result) {
     const code =
       typeof result?.error === "string" ? result.error : "server_error";
-    const required =
-      typeof result?.required === "string" ? result.required : undefined;
-    throw new Error(commandErrorMessage(code, required));
+    throw new Error(commandErrorMessage(code));
   }
   if (typeof result.error === "string") {
-    throw new Error(
-      commandErrorMessage(
-        result.error,
-        typeof result.required === "string" ? result.required : undefined,
-      ),
-    );
+    throw new Error(commandErrorMessage(result.error));
   }
   return {
     accepted: result.accepted === true,

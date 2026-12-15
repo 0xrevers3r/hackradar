@@ -104,7 +104,7 @@ export const EMPTY_LOCAL_PROFILE: LocalProfile = {
   bannerDesign: "rejilla",
   visibleToCompanies: false,
   secretPublic: false,
-  plan: "Free",
+  plan: "Gratis",
 };
 
 export const PROFILE_KEY = "hackradar-profile";
@@ -193,17 +193,14 @@ export function loginHref(next: string): string {
    columna en el servidor: `bannerDesign` sigue viviendo solo en
    este navegador (localStorage) hasta que una migración añada
    `profiles.banner_design`; es el único campo del perfil sin
-   sincronizar. El plan tampoco se edita aquí: se cambia en Planes. */
+   sincronizar. Para usuarios todo es gratis: `profiles.plan` queda
+   como columna histórica y ya no bloquea ninguna función. */
 
-const PLAN_LABELS: Record<string, string> = {
-  free: "Free",
-  basico: "Básico",
-  medio: "Medio",
-  avanzado: "Avanzado",
-};
-
+/* Todo gratis para usuarios: sea cual sea el valor histórico de
+   `profiles.plan`, la etiqueta que se muestra es siempre la misma. */
 export function planIdToLabel(plan: string): string {
-  return PLAN_LABELS[plan] ?? "Free";
+  void plan;
+  return "Gratis";
 }
 
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
@@ -245,7 +242,7 @@ export function profileToLocal(p: Profile): Partial<LocalProfile> {
 }
 
 /** Formulario de Ajustes → carga para upsert en `profiles`.
- *  Solo los campos que se editan en Ajustes: nunca plan, rol, XP,
+ *  Solo los campos que se editan en Ajustes: nunca rol, XP,
  *  puntos, racha ni rangos (esos los asigna el servidor). */
 export function localToProfilePayload(
   form: LocalProfile & { skillsText?: string },

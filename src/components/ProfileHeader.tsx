@@ -60,12 +60,12 @@ export const REF_TIERS = [
   { name: "Leyenda Comunitaria", count: 20 },
 ];
 
-export function refTierInfo(referralsPaid: number) {
+export function refTierInfo(referrals: number) {
   let idx = 0;
   for (let i = 0; i < REF_TIERS.length; i++) {
-    if (referralsPaid >= REF_TIERS[i].count) idx = i;
+    if (referrals >= REF_TIERS[i].count) idx = i;
   }
-  return { idx, cur: REF_TIERS[idx], next: REF_TIERS[idx + 1] ?? null, count: referralsPaid };
+  return { idx, cur: REF_TIERS[idx], next: REF_TIERS[idx + 1] ?? null, count: referrals };
 }
 
 export function specialBadges(vm: ProfileViewModel) {
@@ -170,7 +170,7 @@ function WeekStrip({ days }: { days: string[] }) {
 export function ProfileHeader({ vm }: { vm: ProfileViewModel }) {
   const rk = rankInfo(vm.xp);
   const lvl = levelInfo(vm.xp);
-  const rt = refTierInfo(vm.referralsPaid);
+  const rt = refTierInfo(vm.referrals);
   const badges = specialBadges(vm);
   const earnedChips = badges.filter((b) => b.earned).map((b) => b.name);
   const activeToday = vm.streakDays.includes(toISODate(new Date()));
@@ -195,7 +195,7 @@ export function ProfileHeader({ vm }: { vm: ProfileViewModel }) {
           ) : null}
           <div style={{ color: "var(--ink3)", fontSize: ".88rem", marginTop: ".2rem" }}>
             {vm.handle ? `@${vm.handle} · ` : ""}
-            Plan {vm.plan} · Nivel {lvl.lvl}
+            Cuenta gratuita · Nivel {lvl.lvl}
             {vm.accountType && vm.accountType !== "Personal" ? ` · ${vm.accountType}` : ""}
           </div>
           <div
@@ -393,8 +393,7 @@ export function ProfileHeader({ vm }: { vm: ProfileViewModel }) {
           <h3 style={{ fontSize: "1rem" }}>Mi panel</h3>
           <p style={{ margin: ".35rem 0 0", color: "var(--ink2)", fontSize: ".92rem" }}>
             Tienes <b style={{ color: "var(--text)" }}>{plural(vm.points, "punto", "puntos")}</b> canjeables
-            en Planes, <b style={{ color: "var(--text)" }}>{plural(vm.referrals, "referido", "referidos")}</b> y{" "}
-            <b style={{ color: "var(--text)" }}>{plural(vm.referralsPaid, "referido que pagó", "referidos que pagaron")}</b>{" "}
+            en Planes y apoyo, y <b style={{ color: "var(--text)" }}>{plural(vm.referrals, "referido", "referidos")}</b>{" "}
             (rango de referidos:{" "}
             <b style={{ color: "var(--text)" }}>{rt.cur.name}</b>).
           </p>

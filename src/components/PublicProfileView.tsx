@@ -789,7 +789,7 @@ export function PublicProfileView({
           ) : null}
           <p style={{ margin: ".25rem 0 0", color: "var(--muted)", overflowWrap: "anywhere" }}>
             @{data.handle}
-            {!isPrivate ? ` · Plan ${data.planLabel}${level ? ` · Nivel ${level.lvl}` : ""}` : ""}
+            {!isPrivate && level ? ` · Nivel ${level.lvl}` : ""}
             {data.accountType !== "Personal" ? ` · ${data.accountType}` : ""}
             {data.joinedLabel ? ` · En HackRadar desde ${data.joinedLabel}` : ""}
           </p>

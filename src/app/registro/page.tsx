@@ -2,14 +2,14 @@
    conectado a Supabase Auth (signUp).
    Paso 1: correo + contraseña (con "mostrar contraseña") y casilla
    explícita de aceptar términos y aviso de privacidad.
-   Paso 2: nombre, apodo y plan (tarjetas con precio); código de
-   referido en un enlace plegable "¿Tienes un código?".
+   Paso 2: nombre y apodo; código de referido en un enlace plegable
+   "¿Tienes un código?". Todo es gratis para usuarios: no se elige
+   ningún plan al registrarse.
    Cada paso cabe sin scroll en un teléfono de 360×740: por eso el
    aviso de "todavía no conectado" aparece solo en el paso 1 (en el
    paso 2, si se intenta crear la cuenta sin conexión, el mismo aviso
    sale como mensaje de error) y los textos son cortos.
-   El plan elegido se guarda en los datos de la cuenta; el plan
-   inicial siempre es Free si no se elige otro. Si el proyecto
+   Si el proyecto
    Supabase aún no está configurado, el formulario lo dice claramente
    y NO finge que creó la cuenta. Si Supabase exige confirmar el
    correo, se avisa y no se finge la entrada. */
@@ -26,7 +26,6 @@ import { createClient } from "@/lib/supabase/client";
 import { getAppUrl } from "@/lib/appUrl";
 import { maskEmail } from "@/lib/maskEmail";
 import { isSupabaseConfigured } from "@/components/localProfile";
-import { USER_PLANS } from "@/components/PlanTable";
 import {
   RESERVED_HANDLE_MESSAGE,
   isReservedHandle,
@@ -54,7 +53,6 @@ export default function RegistroPage() {
   const [accepted, setAccepted] = useState(false);
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
-  const [plan, setPlan] = useState("Free");
   const [refCode, setRefCode] = useState("");
   const [notice, setNotice] = useState("");
   const [done, setDone] = useState(false);
@@ -121,7 +119,6 @@ export default function RegistroPage() {
         data: {
           name: name.trim(),
           handle: handle.trim(),
-          plan,
           ref_code: refCode.trim() || null,
         },
       },
@@ -172,7 +169,7 @@ export default function RegistroPage() {
         <p className="sub">
           {step === 1
             ? "Gratis, sin tarjeta. Paso 1 de 2."
-            : "Tu nombre, tu apodo y tu plan. Paso 2 de 2."}
+            : "Tu nombre y tu apodo. Todo gratis, sin tarjeta. Paso 2 de 2."}
         </p>
         {step === 1 && !configured ? (
           <p className="notice" role="status" style={{ marginTop: ".9rem" }}>
@@ -278,41 +275,11 @@ export default function RegistroPage() {
               onChange={(e) => setHandle(e.target.value)}
               required
             />
-            <label>Tu plan inicial</label>
-            <div
-              role="radiogroup"
-              aria-label="Plan inicial"
-              style={{
-                display: "grid",
-                gap: ".5rem",
-                gridTemplateColumns: "repeat(auto-fit, minmax(8.5rem, 1fr))",
-              }}
-            >
-              {USER_PLANS.map((p) => (
-                <button
-                  key={p.name}
-                  type="button"
-                  role="radio"
-                  aria-checked={plan === p.name}
-                  onClick={() => setPlan(p.name)}
-                  style={{
-                    border: `2px solid ${plan === p.name ? "var(--text)" : "var(--border)"}`,
-                    borderRadius: 10,
-                    padding: ".45rem .5rem",
-                    background: plan === p.name ? "var(--accent-soft)" : "var(--surface)",
-                    color: "var(--text)",
-                    cursor: "pointer",
-                    textAlign: "left",
-                  }}
-                >
-                  <b style={{ display: "block", fontSize: ".88rem" }}>{p.name}</b>
-                  <span style={{ fontSize: "0.8125rem", color: "var(--muted)" }}>
-                    {p.price} {p.per}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p className="hint">El cobro real aún no está integrado.</p>
+            <p className="hint">
+              Tu cuenta es gratis y tiene todas las funciones
+              desbloqueadas. Apoyar en Buy Me a Coffee es voluntario y
+              nunca es requisito para usar HackRadar.
+            </p>
             <details style={{ marginTop: ".6rem" }}>
               <summary style={{ cursor: "pointer", fontSize: ".9rem", fontWeight: 600 }}>
                 ¿Tienes un código de referido?

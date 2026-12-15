@@ -34,7 +34,6 @@ export type Lab = {
   level: "Principiante" | "Intermedio" | "Avanzado";
   duration: string;
   objective: string;
-  premium?: boolean;
   commands: LabCommand[];
   report?: CveReport;
   /** Pistas por paso: genéricas, no revelan el comando. */

@@ -1,106 +1,34 @@
-/* Tabla de planes — agente frontend 3.
-   Comparativa con filas = funciones y columnas = planes (Fase 4 del
-   prompt de mejoras): ✓ / — en vez de elementos tachados, plan actual
-   resaltado, plan recomendado (Medio) y el modelo híbrido de
-   apoyo: usuarios apoyan voluntariamente en Buy Me a Coffee (sin
-   desbloqueo automático de funciones) y los planes de organizador
-   se cobran con Mercado Pago, preparado pero sin activar.
-   Expedientes solo en Medio/Avanzado. Con sesión real, el plan
-   actual se lee de `profiles.plan` (misma sesión y perfil que usa
-   el menú) y se resalta; sin sesión se muestra la tabla y se pide
-   iniciar sesión. En demo, cambiar de plan y canjear puntos solo
-   viven en memoria (como el compositor de Inicio). */
+/* Planes y apoyo.
+   Modelo final: para usuarios todo es gratis, con todas las
+   funciones desbloqueadas; no hay niveles de usuario ni nada que
+   pagar para usar HackRadar. Apoyar es voluntario en Buy Me a
+   Coffee (sostiene alojamiento y mantenimiento, no desbloquea
+   nada porque ya está todo desbloqueado). Solo las cuentas de
+   organizador pagan, con Mercado Pago preparado pero sin activar
+   y confirmación directa con el equipo.
+   En demo, canjear puntos solo vive en memoria. */
 
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Button, Card } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { refTierInfo, REF_TIERS } from "@/components/ProfileHeader";
-import { planIdToLabel } from "@/components/localProfile";
-import { useServerProfile, useSessionUser } from "@/components/useSessionUser";
 import { SUPPORT_URL } from "@/lib/support";
 
-export interface PlanInfo {
-  name: string;
-  price: string;
-  per: string;
-  features: string[];
-  locked: string[];
-}
-
-export const USER_PLANS: PlanInfo[] = [
-  {
-    name: "Free",
-    price: "$0",
-    per: "para siempre",
-    features: [
-      "Muro, comentarios, reacciones y writeups",
-      "Registrarte en hackatones y CTF",
-      "Salas normales y equipos",
-      "Terminal simulada, Git y laboratorios introductorios de CVE",
-      "Racha automática, niveles y escalera de estatus hasta Súper Hacker",
-    ],
-    locked: [
-      "Crear hackatones como organizador",
-      "Salas privadas",
-      "Expedientes: subir CTF, Sherlocks y proyectos",
-      "Soporte prioritario",
-      "Preparación estructurada para CPTS y laboratorios avanzados",
-    ],
-  },
-  {
-    name: "Básico",
-    price: "$49 MXN",
-    per: "al mes",
-    features: [
-      "Todo lo de Free",
-      "Crear y publicar hackatones",
-      "Insignia de organizador en tu perfil",
-    ],
-    locked: [
-      "Salas privadas",
-      "Expedientes: subir CTF, Sherlocks y proyectos",
-      "Estadísticas avanzadas de equipo",
-      "Preparación estructurada para CPTS y laboratorios avanzados",
-    ],
-  },
-  {
-    name: "Medio",
-    price: "$99 MXN",
-    per: "al mes",
-    features: [
-      "Todo lo de Básico",
-      "Salas privadas para tus equipos",
-      "Expedientes: subir CTF, Sherlocks, máquinas y proyectos raros",
-      "Estadísticas avanzadas de equipo",
-    ],
-    locked: [
-      "Soporte prioritario",
-      "Preparación estructurada para CPTS y laboratorios avanzados",
-    ],
-  },
-  {
-    name: "Avanzado",
-    price: "$149 MXN",
-    per: "al mes",
-    features: [
-      "Todo lo de Medio",
-      "Soporte prioritario",
-      "Acceso anticipado a funciones nuevas",
-      "Preparación estructurada para CPTS y laboratorios avanzados",
-    ],
-    locked: [],
-  },
+const FREE_FEATURES = [
+  "Muro, comentarios, reacciones, historias, reels y writeups",
+  "Crear y publicar hackatones, y registrarte en hackatones y CTF",
+  "Salas normales y privadas, equipos y comunidades",
+  "Expedientes: subir CTF, Sherlocks, máquinas y proyectos raros",
+  "Terminal simulada, Git, laboratorios y preparación estructurada para CPTS",
+  "Estadísticas de tu perfil, tu panel y tus equipos",
+  "Mensajes, guardados, racha, niveles, rangos, puntos y referidos",
 ];
-
-const RECOMMENDED = "Medio";
 
 const REWARDS = [
   { name: "Insignia exclusiva de perfil", cost: 150 },
   { name: "Tema visual exclusivo", cost: 250 },
-  { name: "Un mes de plan Básico", cost: 450 },
 ];
 
 const ORGANIZER_ROWS = [
@@ -110,99 +38,26 @@ const ORGANIZER_ROWS = [
   { type: "Escuelas públicas y gobierno", price: "Gratis", includes: "Sin costo, con verificación de la institución" },
 ];
 
-/* Funciones de un plan, con herencia resuelta: "Todo lo de X" incluye
-   las funciones efectivas de X (y así en cadena). Sin esto, la tabla
-   mentía: Medio y Avanzado mostraban "—" en funciones que heredan
-   de Básico (p. ej. "Crear y publicar hackatones"). */
-function effectiveFeatures(plan: PlanInfo, seen = new Set<string>()): Set<string> {
-  const out = new Set<string>();
-  if (seen.has(plan.name)) return out;
-  seen.add(plan.name);
-  for (const f of plan.features) {
-    if (f.startsWith("Todo lo de ")) {
-      const base = USER_PLANS.find((p) => f === `Todo lo de ${p.name}`);
-      if (base) {
-        for (const bf of effectiveFeatures(base, seen)) out.add(bf);
-        continue;
-      }
-    }
-    out.add(f);
-  }
-  return out;
-}
-
-/* Filas de la tabla: unión de las funciones efectivas de todos los
-   planes, sin las filas resumen "Todo lo de X" (ya expandidas) y sin
-   los "locked" sueltos, que duplicaban funciones con otro nombre. */
-function allFeatures(): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const pl of USER_PLANS) {
-    for (const f of effectiveFeatures(pl)) {
-      if (!seen.has(f)) {
-        seen.add(f);
-        out.push(f);
-      }
-    }
-  }
-  return out;
-}
-
 export function PlanTable({
-  initialPlan,
   points,
   referrals,
-  referralsPaid,
   refCode,
   demo = false,
 }: {
-  /** Plan actual (null = sin sesión: no se resalta ninguno). */
-  initialPlan: string | null;
   points?: number;
   referrals?: number;
-  referralsPaid?: number;
   refCode?: string;
   /** En demo los cambios viven solo en memoria. */
   demo?: boolean;
 }) {
-  /* Plan actual: en demo es el de la demostración (cambiable en
-     memoria); en real se lee de la fila `profiles` de la sesión,
-     igual que el menú. Antes la página solo pasaba plan en demo y
-     en real siempre null, así que con sesión iniciada salía el
-     aviso de iniciar sesión y nunca se resaltaba el plan. */
-  const [demoCurrent, setDemoCurrent] = useState<string | null>(initialPlan);
-  const { user, loading: sessionLoading } = useSessionUser();
-  const { profile: serverProfile, loading: profileLoading } = useServerProfile(
-    demo ? null : (user?.id ?? null),
-  );
-  const current = demo
-    ? demoCurrent
-    : serverProfile
-      ? planIdToLabel(serverProfile.plan)
-      : null;
-  /* Mientras la sesión o el perfil resuelven: estado neutro, sin
-     parpadeo del aviso de iniciar sesión. */
-  const resolvingPlan = !demo && (sessionLoading || (!!user && profileLoading));
   const [pts, setPts] = useState<number>(points ?? 0);
   const [redemptions, setRedemptions] = useState<{ name: string; cost: number; date: string }[]>([]);
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
 
-  const features = allFeatures();
-  const effective = new Map(
-    USER_PLANS.map((pl) => [pl.name, effectiveFeatures(pl)] as const),
-  );
   const hasReferralData = typeof points === "number" && typeof referrals === "number";
-  const rt = refTierInfo(referralsPaid ?? 0);
+  const rt = refTierInfo(referrals ?? 0);
   const refLink = refCode ? `hackradar://registro?ref=${refCode}` : "";
-
-  function choosePlan(name: string) {
-    if (!demo) return;
-    setDemoCurrent(name);
-    setNotice(
-      `Plan ${name} activo en esta demostración. El cobro real aún no está integrado: en la versión real el pago se confirma con el equipo de HackRadar.`,
-    );
-  }
 
   function redeem(name: string, cost: number) {
     if (!demo) return;
@@ -245,125 +100,46 @@ export function PlanTable({
   return (
     <>
       <Card>
-        <div className="table-scroll" style={{ overflowX: "auto" }}>
-          <table className="plan-table" style={tableStyle}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Función</th>
-                {USER_PLANS.map((pl) => {
-                  const isCurrent = current === pl.name;
-                  const isRec = pl.name === RECOMMENDED;
-                  return (
-                    <th
-                      key={pl.name}
-                      style={{
-                        ...thStyle,
-                        textAlign: "center",
-                        background: isCurrent ? "var(--accent-soft)" : undefined,
-                      }}
-                    >
-                      {pl.name}
-                      <span style={{ display: "block", fontWeight: 700, marginTop: ".15rem" }}>
-                        {pl.price} <small style={{ fontWeight: 500 }}>{pl.per}</small>
-                      </span>
-                      <span
-                        style={{
-                          display: "flex",
-                          gap: ".3rem",
-                          justifyContent: "center",
-                          marginTop: ".3rem",
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        {isCurrent ? <span className="tag accent">Tu plan actual</span> : null}
-                        {isRec ? <span className="tag">Recomendado</span> : null}
-                      </span>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {features.map((f) => (
-                <tr key={f}>
-                  <td style={tdStyle}>{f}</td>
-                  {USER_PLANS.map((pl) => {
-                    const has = effective.get(pl.name)?.has(f) ?? false;
-                    const isCurrent = current === pl.name;
-                    return (
-                      <td
-                        key={pl.name}
-                        style={{
-                          ...tdStyle,
-                          textAlign: "center",
-                          background: isCurrent ? "var(--accent-soft)" : undefined,
-                          color: has ? "var(--text)" : "var(--muted)",
-                        }}
-                        aria-label={has ? "Incluido" : "No incluido"}
-                      >
-                        {has ? "✓" : "—"}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-              <tr>
-                <td style={tdStyle}></td>
-                {USER_PLANS.map((pl) => {
-                  const isCurrent = current === pl.name;
-                  return (
-                    <td
-                      key={pl.name}
-                      style={{
-                        ...tdStyle,
-                        textAlign: "center",
-                        background: isCurrent ? "var(--accent-soft)" : undefined,
-                      }}
-                    >
-                      {isCurrent ? (
-                        <Button size="small" variant="ghost" disabled>
-                          Plan activo
-                        </Button>
-                      ) : demo ? (
-                        <Button size="small" onClick={() => choosePlan(pl.name)}>
-                          Usar plan {pl.name}
-                        </Button>
-                      ) : pl.name === "Free" ? (
-                        <Button size="small" href="/registro">
-                          Elegir Free
-                        </Button>
-                      ) : (
-                        <a
-                          className="btn small"
-                          href={SUPPORT_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Apoyar
-                        </a>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        {/* En móvil la tabla es más ancha que la pantalla y se desliza:
-            el aviso solo se muestra ahí (ver .table-scroll-hint). */}
-        <p className="hint table-scroll-hint">
-          Desliza a la derecha para ver los cuatro planes.
+        <h3 style={{ fontSize: "1rem", marginBottom: ".4rem" }}>
+          Para usuarios: todo gratis
+        </h3>
+        <p style={{ color: "var(--ink2)", fontSize: ".92rem", margin: "0 0 .8rem" }}>
+          <b>$0, para siempre.</b> Todas las funciones están desbloqueadas
+          para cualquier cuenta registrada: no hay niveles de usuario ni
+          funciones reservadas para quien pague.
         </p>
-        <p className="hint" style={{ margin: ".8rem 0 0" }}>
-          HackRadar es de código abierto y el plan gratuito sigue siendo
-          completo para la comunidad. Los niveles de arriba son la
-          referencia de apoyo: apoyar es voluntario, sostiene el
-          alojamiento y el mantenimiento de la instancia oficial y no
-          desbloquea funciones automáticamente. Expedientes solo está
-          disponible en Medio y Avanzado.
-          {demo ? " Cambiar de plan en esta demostración solo se registra en memoria." : ""}
+        <ul
+          style={{
+            listStyle: "none",
+            margin: 0,
+            padding: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: ".45rem",
+            fontSize: ".92rem",
+          }}
+        >
+          {FREE_FEATURES.map((f) => (
+            <li
+              key={f}
+              style={{ display: "flex", gap: ".55rem", alignItems: "flex-start" }}
+            >
+              <Icon name="check" size={16} />
+              <span>{f}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="hint" style={{ margin: ".9rem 0 0" }}>
+          HackRadar es de código abierto y gratuito completo para la
+          comunidad. Si quieres, puedes apoyar voluntariamente en Buy Me
+          a Coffee: tu apoyo sostiene el alojamiento y el mantenimiento
+          de la instancia oficial. Apoyar no desbloquea nada, porque ya
+          está todo desbloqueado, y no apoyar no te quita ninguna función.
         </p>
-        <p style={{ margin: ".8rem 0 0" }}>
+        <div
+          className="form-actions"
+          style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}
+        >
           <a
             className="btn accent"
             href={SUPPORT_URL}
@@ -372,22 +148,13 @@ export function PlanTable({
           >
             Apoyar en Buy Me a Coffee
           </a>
-        </p>
+          {!demo ? (
+            <Button href="/registro" variant="ghost">
+              Crear cuenta gratis
+            </Button>
+          ) : null}
+        </div>
         {notice ? <p className="notice" role="status">{notice}</p> : null}
-        {resolvingPlan ? (
-          <p className="hint" role="status" style={{ marginTop: ".6rem" }}>
-            Cargando tu plan actual…
-          </p>
-        ) : !demo && !user ? (
-          <p className="hint" style={{ marginTop: ".6rem" }}>
-            <Link href="/login">Inicia sesión</Link> para ver tu plan actual resaltado.
-          </p>
-        ) : !demo && user && !current ? (
-          <p className="hint" style={{ marginTop: ".6rem" }}>
-            Tienes sesión iniciada, pero no pudimos leer tu plan actual.
-            Recarga la página para intentarlo de nuevo.
-          </p>
-        ) : null}
       </Card>
 
       <Card>
@@ -395,7 +162,7 @@ export function PlanTable({
           Cuentas de organizador (por mes)
         </h3>
         <p style={{ color: "var(--ink2)", fontSize: ".92rem", margin: "0 0 .8rem" }}>
-          Para quien organiza hackatones, CTF y programas de seguridad con su comunidad.
+          Solo los organizadores pagan. Para quien organiza hackatones, CTF y programas de seguridad con su comunidad.
         </p>
         <div className="table-scroll" style={{ overflowX: "auto" }}>
           <table className="plan-table" style={tableStyle}>
@@ -437,8 +204,7 @@ export function PlanTable({
           <p style={{ color: "var(--ink2)", fontSize: ".92rem" }}>
             Comparte tu enlace con amigos. Cuando alguien <b>crea su cuenta con tu enlace</b>,
             el canje es <b>automático</b>: sumas <b>100 puntos</b> al instante, sin registrar
-            nada a mano. Si además esa persona <b>paga una suscripción al registrarse</b>,
-            sumas <b>200 puntos</b> y avanzas en el rango de referidos, una escalera aparte
+            nada a mano, y avanzas en el rango de referidos, una escalera aparte
             y más baja que la de actividad: Difusor, Conector, Embajador…
           </p>
           {refCode ? (
@@ -475,17 +241,13 @@ export function PlanTable({
               <b>{referrals}</b>
               <span>Referidos</span>
             </div>
-            <div className="stat">
-              <b>{referralsPaid}</b>
-              <span>Referidos que pagaron</span>
-            </div>
           </div>
           <p style={{ margin: ".7rem 0 0", fontSize: ".92rem" }}>
             Tu rango de referidos: <span className="rank-badge">{rt.cur.name}</span>
             {rt.next ? (
               <span style={{ color: "var(--ink2)" }}>
                 {" "}
-                · Te faltan {rt.next.count - rt.count} referidos de pago para {rt.next.name}.
+                · Te faltan {rt.next.count - rt.count} referidos para {rt.next.name}.
               </span>
             ) : (
               <span style={{ color: "var(--ink2)" }}>
@@ -517,7 +279,7 @@ export function PlanTable({
                   <Icon name={unlocked ? "check" : "lock"} size={15} />
                   <span style={{ flex: 1, fontWeight: isCur ? 700 : 500 }}>{tier.name}</span>
                   <span className="tag">
-                    {tier.count} referido{tier.count > 1 ? "s" : ""} de pago
+                    {tier.count} referido{tier.count > 1 ? "s" : ""}
                   </span>
                 </div>
               );
@@ -569,7 +331,7 @@ export function PlanTable({
           ) : (
             <p className="hint">
               Todavía no canjeas nada. Tus canjes aparecerán aquí.
-              {!demo ? " El canje se activa cuando el cobro esté integrado." : ""}
+              {!demo ? " El canje se confirma directamente con el equipo de HackRadar." : ""}
             </p>
           )}
         </Card>

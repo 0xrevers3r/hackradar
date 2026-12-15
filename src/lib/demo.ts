@@ -318,7 +318,7 @@ export function getDemoData(): DemoData {
       bio: "Pentester • Fundador de DevSecurityMX • CTF, hackatones y forense",
       status: "Disponible",
       statusMsg: "Practicando para el CTF del fin de semana",
-      plan: "Avanzado",
+      plan: "Gratis",
       color: "#3A4479",
       photo: "",
       banner: demoImg("banner"),

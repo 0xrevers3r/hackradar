@@ -20,7 +20,6 @@ import { createClient } from "@/lib/supabase/client";
 import {
   fetchServerProfileStats,
   isSupabaseConfigured,
-  planIdToLabel,
   streakFromActivityDays,
   type ServerProfileStats,
 } from "@/components/localProfile";
@@ -127,7 +126,7 @@ export function PanelView({ demo }: { demo: DemoData | null }) {
                   {demo.profile.name} · Nivel {levelInfo(demo.xp).lvl}
                 </h3>
                 <p style={{ margin: ".25rem 0 0", color: "var(--ink2)", fontSize: ".9rem" }}>
-                  {rankInfo(demo.xp).cur.name} · {demo.xp} XP · racha de {plural(demo.streak.count, "día", "días")} · plan {demo.profile.plan}
+                  {rankInfo(demo.xp).cur.name} · {demo.xp} XP · racha de {plural(demo.streak.count, "día", "días")} · cuenta gratuita
                 </p>
               </div>
               <span
@@ -150,7 +149,7 @@ export function PanelView({ demo }: { demo: DemoData | null }) {
             </div>
             <p style={{ margin: ".8rem 0 0", fontSize: ".92rem", color: "var(--ink2)" }}>
               Tienes <b style={{ color: "var(--text)" }}>{plural(demo.points, "punto", "puntos")}</b>{" "}
-              canjeables en Planes, <b style={{ color: "var(--text)" }}>{plural(demo.referralsPaid, "referido que pagó", "referidos que pagaron")}</b> y tu código de referido es{" "}
+              canjeables en Planes y apoyo, y tu código de referido es{" "}
               <b className="mono" style={{ color: "var(--text)" }}>
                 {demo.refCode}
               </b>
@@ -158,7 +157,7 @@ export function PanelView({ demo }: { demo: DemoData | null }) {
             </p>
             <div className="form-actions">
               <Button href="/planes?demo=1" size="small">
-                Ver Planes y canjes
+                Ver apoyo y canjes
               </Button>
               <Button href="/perfil?demo=1" size="small" variant="ghost">
                 Ver mi perfil
@@ -235,8 +234,7 @@ export function PanelView({ demo }: { demo: DemoData | null }) {
                 </h3>
                 <p style={{ margin: ".25rem 0 0", color: "var(--ink2)", fontSize: ".9rem" }}>
                   {rankInfo(serverXp).cur.name} · {serverXp} XP · racha de{" "}
-                  {plural(serverStreak.count, "día", "días")} · plan{" "}
-                  {planIdToLabel(serverProfile?.plan ?? "free")}
+                  {plural(serverStreak.count, "día", "días")} · cuenta gratuita
                 </p>
               </div>
               <span
@@ -261,10 +259,7 @@ export function PanelView({ demo }: { demo: DemoData | null }) {
               <b style={{ color: "var(--text)" }}>
                 {plural(serverProfile?.points ?? 0, "punto", "puntos")}
               </b>{" "}
-              canjeables en Planes,{" "}
-              <b style={{ color: "var(--text)" }}>
-                {plural(stats?.referralsPaid ?? 0, "referido que pagó", "referidos que pagaron")}
-              </b>
+              canjeables en Planes y apoyo
               {serverProfile?.referral_code ? (
                 <>
                   {" "}y tu código de referido es{" "}
@@ -277,7 +272,7 @@ export function PanelView({ demo }: { demo: DemoData | null }) {
             </p>
             <div className="form-actions">
               <Button href="/planes" size="small">
-                Ver Planes y canjes
+                Ver apoyo y canjes
               </Button>
               <Button href="/perfil" size="small" variant="ghost">
                 Ver mi perfil

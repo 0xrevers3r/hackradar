@@ -918,17 +918,17 @@ export function TrainingHub() {
 
       <section className="card learning-premium">
         <div>
-          <p className="learning-eyebrow">Gratis y Premium</p>
-          <h2>Una ruta clara, sin bloquear los fundamentos</h2>
+          <p className="learning-eyebrow">Todo gratis</p>
+          <h2>Una ruta clara, sin bloquear nada</h2>
           <p>
-            Gratis: terminal, Git y análisis de CVE con evidencias sintéticas.
-            Premium (plan Avanzado): preparación CPTS estructurada, laboratorios
-            de mayor complejidad y seguimiento de ruta. El acceso de pago se
-            habilitará al conectar permisos de suscripción en servidor.
+            Terminal, Git, análisis de CVE con evidencias sintéticas,
+            preparación CPTS estructurada, laboratorios de mayor
+            complejidad y seguimiento de ruta: todo está incluido gratis
+            para cualquier cuenta registrada, sin niveles de pago.
           </p>
         </div>
         <Link href="/planes" className="btn ghost">
-          Ver planes y funciones
+          Ver planes y apoyo
         </Link>
       </section>
     </div>

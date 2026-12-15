@@ -57,7 +57,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         h: "2. Datos que tratamos",
         ul: [
           "**De cuenta:** nombre, apodo (handle), correo electrónico y contraseña protegida (nunca se guarda en texto plano).",
-          "**De perfil:** bio, foto de perfil (si la subes), color de avatar, disponibilidad y plan elegido.",
+          "**De perfil:** bio, foto de perfil (si la subes), color de avatar y disponibilidad.",
           "**De actividad:** publicaciones (con sus fotos), writeups, comentarios, reacciones, historias de 24 horas, comunidades (sus publicaciones y chats), colecciones de guardados, banner de perfil, equipos, salas, hackatones, CTF, expedientes, hallazgos CVE que registras, avance en guías, XP, puntos, racha y referidos.",
           "**Técnicos mínimos:** tema (claro/oscuro), tu elección de cookies, versión de políticas que viste y, en la versión web, datos necesarios de sesión y seguridad (por ejemplo, registros de acceso para prevenir abuso).",
         ],
@@ -67,7 +67,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         h: "3. Finalidades",
-        p: "**Primarias (necesarias):** crear y operar tu cuenta, mostrar tu perfil y tu actividad en la comunidad, guardar tu avance, aplicar planes, rangos y referidos, dar soporte, prevenir fraude y abuso, y cumplir obligaciones legales.",
+        p: "**Primarias (necesarias):** crear y operar tu cuenta, mostrar tu perfil y tu actividad en la comunidad, guardar tu avance, aplicar rangos y referidos, dar soporte, prevenir fraude y abuso, y cumplir obligaciones legales.",
       },
       {
         p: "**Secundarias (opcionales):** avisarte de novedades de HackRadar y DevSecurityMX y mejorar el servicio con información agregada. Puedes oponerte a las secundarias escribiendo a devsecuritymx@gmail.com; negarte no afecta tu uso del servicio.",
@@ -217,14 +217,14 @@ export const LEGAL_DOCS: LegalDoc[] = [
     name: "Términos de uso",
     summary:
       "Al crear tu cuenta aceptas estos términos: hacking ético con autorización, respeto y divulgación responsable.",
-    keyFact: "Precios en MXN: Free $0, Básico $49, Medio $99, Avanzado $149.",
+    keyFact: "Usuarios: todo gratis. Solo los organizadores pagan.",
     sections: [
       {
         p: `Al crear tu cuenta o usar HackRadar web o app aceptas estos términos. Última actualización: ${LEGAL_UPDATED}.`,
       },
       {
         h: "1. El servicio",
-        p: "HackRadar es una comunidad freemium para aprender y practicar seguridad informática: muro, hackatones, CTF, salas, equipos, tablero CVE colaborativo, guías y CTF guiados, expedientes, niveles, rangos y planes (Free $0, Básico $49, Medio $99 y Avanzado $149 MXN/mes para personas; cuentas de organizador para empresas, escuelas y comunidades según la tabla de Planes). El cambio de plan se registra en tu cuenta y el pago se confirma con el equipo de HackRadar; ningún cobro se hace dentro de la app.",
+        p: "HackRadar es una comunidad gratuita para aprender y practicar seguridad informática: muro, hackatones, CTF, salas, equipos, tablero CVE colaborativo, guías y CTF guiados, expedientes, niveles y rangos. Para usuarios todo es gratis, con todas las funciones desbloqueadas: no hay planes de usuario pagados. Apoyar voluntariamente en Buy Me a Coffee sostiene el alojamiento y el mantenimiento, pero no desbloquea nada ni es requisito para usar el servicio. Solo las cuentas de organizador para empresas, escuelas y comunidades pagan, según la tabla de Planes y apoyo, con Mercado Pago preparado pero sin activar y confirmación directa con el equipo de HackRadar; ningún cobro se hace dentro de la app.",
       },
       {
         h: "2. Tu cuenta",
@@ -254,7 +254,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         h: "6. Precios y cambios",
-        p: "Los precios se muestran en pesos mexicanos (MXN) en la sección Planes. Si un precio o condición cambia, se publicará en la app/web antes de aplicarse a nuevos periodos. Si cambian estos Términos, se actualizará la fecha en esta sección; seguir usando el servicio después del cambio implica aceptarlos. Si un cambio sustancial te perjudica, puedes dejar de usar el servicio y ejercer tu derecho de cancelación de datos.",
+        p: "Para usuarios el servicio es gratuito. Los precios de organizador se muestran en pesos mexicanos (MXN) en la sección Planes y apoyo. Si un precio o condición de organizador cambia, se publicará en la app/web antes de aplicarse a nuevos periodos. Si cambian estos Términos, se actualizará la fecha en esta sección; seguir usando el servicio después del cambio implica aceptarlos. Si un cambio sustancial te perjudica, puedes dejar de usar el servicio y ejercer tu derecho de cancelación de datos.",
       },
       {
         h: "7. Ley aplicable",

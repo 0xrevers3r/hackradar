@@ -23,7 +23,7 @@ export default async function Page(props: PageProps<"/planes">) {
     <>
       <SectionHeader
         title="Planes"
-        desc="Planes económicos para apoyar el alojamiento y el mantenimiento; el gratuito sigue completo para la comunidad."
+        desc="El gratuito sigue completo para la comunidad; apoyar es voluntario en Buy Me a Coffee y los organizadores pagan con Mercado Pago."
       />
       <PlanTable
         initialPlan={demo ? demo.profile.plan : null}

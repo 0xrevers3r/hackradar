@@ -1,9 +1,10 @@
 /* Tabla de planes — agente frontend 3.
    Comparativa con filas = funciones y columnas = planes (Fase 4 del
    prompt de mejoras): ✓ / — en vez de elementos tachados, plan actual
-   resaltado, plan recomendado (Medio) y la leyenda honesta de pago
-   (Fase 7: Mercado Pago preparado pero sin activar; el botón "Pagar"
-   solo abre el checkout cuando hay credenciales, si no avisa).
+   resaltado, plan recomendado (Medio) y el modelo híbrido de
+   apoyo: usuarios apoyan voluntariamente en Buy Me a Coffee (sin
+   desbloqueo automático de funciones) y los planes de organizador
+   se cobran con Mercado Pago, preparado pero sin activar.
    Expedientes solo en Medio/Avanzado. Con sesión real, el plan
    actual se lee de `profiles.plan` (misma sesión y perfil que usa
    el menú) y se resalta; sin sesión se muestra la tabla y se pide
@@ -14,12 +15,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Button, Card } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { refTierInfo, REF_TIERS } from "@/components/ProfileHeader";
 import { planIdToLabel } from "@/components/localProfile";
 import { useServerProfile, useSessionUser } from "@/components/useSessionUser";
+import { SUPPORT_URL } from "@/lib/support";
 
 export interface PlanInfo {
   name: string;
@@ -186,63 +187,6 @@ export function PlanTable({
   const [redemptions, setRedemptions] = useState<{ name: string; cost: number; date: string }[]>([]);
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
-  const [payBusy, setPayBusy] = useState<string | null>(null);
-  const router = useRouter();
-
-  /* Fase 7 — botón "Pagar" (Mercado Pago, Checkout Pro). Sin sesión
-     va al login; sin credenciales configuradas el servidor devuelve
-     503 y aquí solo se avisa: no se cobra nada. Con todo configurado
-     el navegador va al checkout de Mercado Pago. */
-  async function payPlan(name: string) {
-    const plan = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    setPayBusy(name);
-    setNotice("");
-    try {
-      const res = await fetch("/api/payments/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan }),
-      });
-      if (res.status === 401) {
-        router.push("/login?next=/planes");
-        return;
-      }
-      const data: unknown = await res.json().catch(() => ({}));
-      const msg =
-        data && typeof data === "object" && "message" in data
-          ? String((data as Record<string, unknown>).message)
-          : "";
-      if (res.status === 503) {
-        setNotice(
-          msg ||
-            "El pago aún no está activo: falta configurar Mercado Pago. No se cobró nada.",
-        );
-        return;
-      }
-      if (!res.ok) {
-        setNotice(msg || "No se pudo iniciar el pago. Inténtalo de nuevo.");
-        return;
-      }
-      const initPoint =
-        data && typeof data === "object" && "init_point" in data
-          ? String((data as Record<string, unknown>).init_point)
-          : "";
-      /* La URL del checkout viene del servidor (respuesta de Mercado
-         Pago por TLS): aun así, solo se navega si es un dominio de
-         Mercado Pago, por si la respuesta se manipula en el camino. */
-      const safeInitPoint =
-        /^https:\/\/([a-z0-9-]+\.)*mercadopago\.com(\.mx)?\//.test(initPoint) ||
-        /^https:\/\/mpago\.la\//.test(initPoint)
-          ? initPoint
-          : "";
-      if (safeInitPoint) window.location.assign(safeInitPoint);
-      else setNotice("No se pudo iniciar el pago. Inténtalo de nuevo.");
-    } catch {
-      setNotice("No se pudo iniciar el pago. Revisa tu conexión e inténtalo de nuevo.");
-    } finally {
-      setPayBusy(null);
-    }
-  }
 
   const features = allFeatures();
   const effective = new Map(
@@ -389,13 +333,14 @@ export function PlanTable({
                           Elegir Free
                         </Button>
                       ) : (
-                        <Button
-                          size="small"
-                          onClick={() => payPlan(pl.name)}
-                          disabled={payBusy !== null}
+                        <a
+                          className="btn small"
+                          href={SUPPORT_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
                         >
-                          {payBusy === pl.name ? "Abriendo el pago…" : `Pagar ${pl.name}`}
-                        </Button>
+                          Apoyar
+                        </a>
                       )}
                     </td>
                   );
@@ -410,16 +355,23 @@ export function PlanTable({
           Desliza a la derecha para ver los cuatro planes.
         </p>
         <p className="hint" style={{ margin: ".8rem 0 0" }}>
-          HackRadar va camino a ser de código abierto: los planes de pago
-          apoyan el alojamiento y el mantenimiento de la plataforma, y el
-          plan gratuito sigue siendo completo para la comunidad.
+          HackRadar es de código abierto y el plan gratuito sigue siendo
+          completo para la comunidad. Los niveles de arriba son la
+          referencia de apoyo: apoyar es voluntario, sostiene el
+          alojamiento y el mantenimiento de la instancia oficial y no
+          desbloquea funciones automáticamente. Expedientes solo está
+          disponible en Medio y Avanzado.
+          {demo ? " Cambiar de plan en esta demostración solo se registra en memoria." : ""}
         </p>
-        <p className="hint" style={{ margin: ".8rem 0 0" }}>
-          <b>El pago con Mercado Pago está preparado pero sin activar.</b>{" "}
-          {demo
-            ? "Cambiar de plan en esta demostración solo se registra en memoria."
-            : "Hasta que el fundador configure las credenciales, el botón «Pagar» avisa que aún no se puede cobrar y no se cobra nada. Al pagar, se te lleva al checkout seguro de Mercado Pago: HackRadar nunca ve ni guarda datos de tu tarjeta."}{" "}
-          Expedientes solo está disponible en Medio y Avanzado.
+        <p style={{ margin: ".8rem 0 0" }}>
+          <a
+            className="btn accent"
+            href={SUPPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Apoyar en Buy Me a Coffee
+          </a>
         </p>
         {notice ? <p className="notice" role="status">{notice}</p> : null}
         {resolvingPlan ? (
@@ -471,7 +423,11 @@ export function PlanTable({
           Desliza a la derecha para ver precio e incluye de cada organizador.
         </p>
         <p className="hint">
-          Los pagos y verificaciones se confirman directamente con el equipo de HackRadar.
+          Los planes de organizador se cobran con Mercado Pago, preparado
+          pero sin activar: hasta que el fundador configure las
+          credenciales no se cobra nada, y los pagos y verificaciones se
+          confirman directamente con el equipo de HackRadar. HackRadar
+          nunca ve ni guarda datos de tu tarjeta.
         </p>
       </Card>
 

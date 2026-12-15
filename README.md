@@ -17,12 +17,15 @@ plantillas del repositorio) y **pull requests** contra `main`.
 La guía completa está en [CONTRIBUTING.md](CONTRIBUTING.md).
 
 La **instancia oficial** es https://hackradarmx.vercel.app/: ahí
-está la comunidad. Los planes económicos (Básico $49, Medio $99 y
-Avanzado $149 MXN/mes; organizadores: empresas $749, escuelas
-privadas $349, comunidades $199 y escuelas públicas/gobierno
-gratis) apoyan el alojamiento y el mantenimiento de esa instancia.
-El plan gratuito sigue completo para la comunidad: pagar es apoyar
-el proyecto, no desbloquear la red social.
+está la comunidad. El sostenimiento es híbrido: los usuarios apoyan
+voluntariamente en [Buy Me a Coffee](https://buymeacoffee.com/0xrevers3r)
+(los niveles Básico $49, Medio $99 y Avanzado $149 MXN/mes son la
+referencia de apoyo; apoyar no desbloquea funciones automáticamente)
+y los planes de organizador (empresas $749, escuelas privadas $349,
+comunidades $199 y escuelas públicas/gobierno gratis) se cobran con
+Mercado Pago. El plan gratuito sigue completo para la comunidad:
+apoyar es sostener el alojamiento y el mantenimiento de la
+instancia, no desbloquear la red social.
 
 Puedes leer el código, levantar tu propia instancia para aprender
 o proponer mejoras. La app es 100% en línea: cuentas y contenido
@@ -196,11 +199,13 @@ real: sidebar ≥1024px, barra inferior en móvil, área segura con
   para mensajes 1 a 1 sin recargar, solicitudes, notas efímeras,
   chat de salas y comunidades, indicador de escritura, «visto» y
   presencia. La visibilidad la manda RLS.
-- **Planes:** Free $0, Básico $49, Medio $99 y Avanzado $149
-  MXN/mes; organizadores: empresas $749, escuelas privadas
-  $349, comunidades $199 y escuelas públicas/gobierno gratis.
-  Los planes apoyan el alojamiento y el mantenimiento; el
-  gratuito sigue completo para la comunidad.
+- **Planes y apoyo:** Free $0 completo para la comunidad; los
+  usuarios apoyan voluntariamente en
+  [Buy Me a Coffee](https://buymeacoffee.com/0xrevers3r) (niveles de
+  referencia Básico $49, Medio $99 y Avanzado $149 MXN/mes, sin
+  desbloqueo automático); organizadores: empresas $749, escuelas
+  privadas $349, comunidades $199 y escuelas públicas/gobierno
+  gratis, con Mercado Pago.
 - **Pagos:** interfaz en `src/lib/payments/` (Mercado Pago
   Checkout Pro), rutas `/api/payments/checkout` y
   `/api/payments/webhook` (firma HMAC verificada, idempotente).

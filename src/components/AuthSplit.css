@@ -1,0 +1,442 @@
+/* Estilos propios del rediseño de acceso (AuthSplit).
+   Paleta zinc + Inter únicamente, tarjetas planas con borde, sin
+   verde/naranja/ámbar. Modo claro/oscuro vía los tokens de
+   globals.css (--bg, --surface, --border, --text, --muted, etc.),
+   que ya cambian con [data-theme="dark"].
+   Variante `boxed` (bienvenida de la raíz): un solo cuadro con
+   borde que contiene marca, gráfico, qué se puede hacer, acceso
+   temprano y formulario, con un divisor vertical entre las dos
+   columnas en PC. En móvil el cuadro se apila en orden: marca,
+   formulario, resto (gráfico, lista y acceso temprano). */
+
+.auth-split {
+  max-width: 62rem;
+  margin: 2.5rem auto 0;
+  padding: 0 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.auth-split-brand {
+  min-width: 0;
+}
+
+.auth-split-logo {
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Logo oficial (public/hackradar-logo.jpg): cuadrado negro con la
+   "R" y la línea azul de pulso. En modo oscuro su fondo negro se
+   funde con la página y solo se ven la "R" y la línea; en modo
+   claro se ve el cuadrado negro. Es la marca, está bien así. */
+.auth-split-logo-img {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 10px;
+  flex: none;
+}
+
+.auth-split-logo-word > span {
+  color: var(--muted);
+}
+
+.auth-split-tagline {
+  margin: 0.4rem 0 0;
+  font-size: 1.05rem;
+  color: var(--muted);
+}
+
+.auth-split-title {
+  margin: 1rem 0 0;
+  font-size: 1.6rem;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+/* Bloque inferior de la columna izquierda: gráfico + lista de
+   qué se puede hacer + acceso temprano. En la variante normal
+   (registro) el gráfico y la lista solo se ven en PC; el acceso
+   temprano se ve siempre. En la variante de cuadro único todo el
+   bloque se ve siempre, también en móvil, porque el escaparate de
+   la plataforma debe leerse con texto, no solo con el gráfico. */
+.auth-split-rest {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.auth-split-graphic {
+  width: 100%;
+  height: auto;
+}
+
+.auth-split-side-title {
+  margin: 0 0 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.auth-split-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.auth-split-side li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.auth-split-side li svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+/* Acceso temprano: se ve siempre, también en móvil (es el gancho
+   que vende la comunidad). */
+.auth-split-early {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.auth-split-form {
+  min-width: 0;
+}
+
+/* La tarjeta del formulario llega envuelta en .auth-wrap: aquí no
+   lleva su margen superior ni su ancho propio, los manda el layout. */
+.auth-split-form .auth-wrap {
+  max-width: none;
+  margin: 0;
+}
+
+/* Casillas de 24px mínimo (WCAG 2.2 AA). El inline style viejo del
+   registro (width auto, minHeight 0) anulaba la regla global de
+   globals.css y dejaba la casilla a 13px; esta regla lo refuerza
+   dentro del formulario de acceso. */
+.auth-split-form input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  flex: none;
+  accent-color: var(--text);
+}
+
+/* En la variante normal, el gráfico y la lista solo se ven en PC:
+   en móvil la marca queda arriba y el formulario abajo, sin scroll
+   extra. */
+.auth-split-graphic,
+.auth-split-side {
+  display: none;
+}
+
+/* En la variante de cuadro único, el gráfico y la lista se ven
+   también en móvil: el gráfico más chico y centrado, la lista con
+   su título. Todo el contenido del cuadro está presente en
+   cualquier ancho. */
+.auth-split--box .auth-split-graphic {
+  display: block;
+  max-width: 20rem;
+  margin: 0 auto;
+}
+
+.auth-split--box .auth-split-side {
+  display: block;
+}
+
+/* El cuadro único: una sola tarjeta con borde. Dentro, la tarjeta
+   del formulario se aplana (sin su propio borde, fondo ni relleno)
+   para que no haya una caja dentro de otra: todo es un solo cuadro. */
+.auth-split--box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.5rem 1.25rem;
+  max-width: 64rem;
+  margin: 2.5rem auto 2rem;
+}
+
+.auth-split--box .auth-split-form .auth-wrap .card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+/* Barrido del radar: gira despacio alrededor del centro del SVG. */
+.auth-split-sweep {
+  transform-box: view-box;
+  transform-origin: 240px 160px;
+  animation: auth-split-spin 12s linear infinite;
+}
+
+@keyframes auth-split-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-split-sweep {
+    animation: none;
+  }
+}
+
+/* Dos columnas en PC (>=900px), como la página de registro vieja
+   de Facebook: marca a la izquierda, formulario a la derecha, y el
+   resto (gráfico, lista, acceso temprano) debajo de la marca. */
+@media (min-width: 900px) {
+  .auth-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "brand form"
+      "rest form";
+    column-gap: 3rem;
+    row-gap: 1.25rem;
+    align-items: center;
+    margin-top: 4rem;
+    padding: 0 1.5rem;
+  }
+
+  .auth-split-brand {
+    grid-area: brand;
+  }
+
+  .auth-split-form {
+    grid-area: form;
+  }
+
+  .auth-split-rest {
+    grid-area: rest;
+  }
+
+  .auth-split-logo {
+    font-size: 2.75rem;
+  }
+
+  .auth-split-graphic,
+  .auth-split-side {
+    display: block;
+  }
+
+  /* En el cuadro único el gráfico va a lo ancho de su columna y
+     un divisor vertical separa las dos mitades del cuadro.
+     Ajuste vertical del cuadro único en PC: TODO (marca, titular,
+     gráfico, escaparate, acceso temprano y formulario) debe entrar
+     en la primera vista sin scroll, también en viewports bajos de
+     ~600px de alto (pantalla 1280x720 con el chrome del navegador:
+     el viewport real de la página es ~600px). El cuadro mide
+     563px y ya cabe, pero el scroll vive en .main (100dvh,
+     overflow-y auto) y su relleno (2rem arriba + 3rem abajo =
+     80px) empujaba el total a 647px. En la bienvenida el chrome
+     está oculto, así que ese relleno grande no hace falta: se deja
+     en 0.5rem arriba/abajo solo cuando .main contiene el cuadro
+     único, y se recorta un poco el relleno del cuadro. Con esto el
+     total baja a ~575px. Se compacta solo el cuadro — márgenes,
+     relleno, gráfico mediano, escaparate en una columna pareja,
+     interlineado y tamaños de marca/título — sin recortar
+     contenido, sin esconder nada y sin tocar móvil ni /registro.
+     El orden importa tanto como el ajuste: la columna izquierda
+     (marca + resto) debe quedar casi a la misma altura que el
+     formulario para que ambas terminen alineadas. */
+  .main:has(.auth-split--box) {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .auth-split--box {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    column-gap: 0;
+    row-gap: 0.75rem;
+    margin-top: 0.25rem;
+    margin-bottom: 0;
+    padding: 1rem 2.75rem 0.75rem;
+  }
+
+  .auth-split--box .auth-split-logo {
+    font-size: 2.25rem;
+  }
+
+  .auth-split--box .auth-split-tagline {
+    margin-top: 0.25rem;
+  }
+
+  .auth-split--box .auth-split-title {
+    font-size: 1.35rem;
+    line-height: 1.2;
+    margin-top: 0.5rem;
+  }
+
+  .auth-split--box .auth-split-rest {
+    gap: 0.75rem;
+  }
+
+  .auth-split--box .auth-split-side-title {
+    margin-bottom: 0.5rem;
+  }
+
+  /* Escaparate en una sola columna en PC: a este ancho cada punto
+     cabe en una línea, así los 4 ítems tienen la misma altura, los
+     iconos quedan alineados en una sola vertical y el ritmo del
+     texto es parejo. La rejilla de 2 columnas envolvía distinto en
+     cada celda y se veía dispareja. */
+  .auth-split--box .auth-split-side ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .auth-split--box .auth-split-side li {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    align-items: center;
+  }
+
+  .auth-split--box .auth-split-side li svg {
+    margin-top: 0;
+  }
+
+  .auth-split--box .auth-split-early {
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .auth-split--box .auth-split-brand,
+  .auth-split--box .auth-split-rest {
+    padding-right: 2.5rem;
+  }
+
+  .auth-split--box .auth-split-form {
+    border-left: 1px solid var(--border);
+    padding-left: 2.5rem;
+    /* La columna del formulario se estira a la altura de la
+       izquierda y reparte su contenido (space-between): así su
+       última línea (términos/privacidad) termina a la misma altura
+       que el párrafo de acceso temprano, con holgura pareja arriba
+       y abajo. En vivo no hay aviso "No hay conexión" y el
+       formulario es ~66px más bajo que la izquierda; en la VM el
+       aviso lo alargaba y por eso no se notaba. El divisor
+       (border-left) ahora cubre toda la altura del cuadro. */
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .auth-split--box .auth-split-form .auth-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .auth-split--box .auth-split-form .auth-wrap .card {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+  }
+
+  /* El último párrafo (términos/privacidad) trae margen inferior
+     global de 0.85rem: sin quitarlo, su texto termina ~14px por
+     encima del párrafo de acceso temprano aunque la tarjeta sí
+     llega hasta abajo. Con margen 0, ambos textos terminan a la
+     misma altura. */
+  .auth-split--box .auth-split-form .auth-wrap .card > .hint:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Radar con contraste en modo claro: sus líneas usan
+     --border-2 (#d4d4d8) y sobre blanco se pierden, se lee
+     borroso. En el cuadro único se oscurecen a zinc-400; en
+     modo oscuro quedan como están (ahí ya se ve bien). El
+     barrido queda fuera: su línea ya usa --muted, oscuro en
+     claro y visible en oscuro. */
+  .auth-split--box .auth-split-graphic g:not(.auth-split-sweep) {
+    stroke: #a1a1aa;
+  }
+
+  [data-theme="dark"]
+    .auth-split--box
+    .auth-split-graphic
+    g:not(.auth-split-sweep) {
+    stroke: var(--border-2);
+  }
+
+  .auth-split--box .auth-split-graphic {
+    /* 12.5rem → 14rem: el radar se veía chico (~133px de alto);
+       con ~16px más de alto el cuadro sigue entrando en la
+       primera vista a 600px de alto (total ~555px). */
+    max-width: 14rem;
+    margin: 0;
+  }
+}
+
+/* En móvil (<900px) la bienvenida muestra SOLO el formulario de
+   login: el logo pequeño arriba como marca; sin titular, sin
+   radar, sin escaparate y sin acceso temprano. En escritorio el
+   cuadro queda completo, con su pie de escaparate + acceso
+   temprano. La variante normal (registro) no se toca: ahí la
+   marca y el formulario siguen como siempre. */
+@media (max-width: 899px) {
+  .auth-split--box .auth-split-logo-word,
+  .auth-split--box .auth-split-tagline,
+  .auth-split--box .auth-split-title,
+  .auth-split--box .auth-split-rest {
+    display: none;
+  }
+
+  .auth-split--box .auth-split-logo {
+    justify-content: center;
+  }
+
+  .auth-split--box .auth-split-logo-img {
+    width: 3rem;
+    height: 3rem;
+  }
+}
+
+/* Compacto en móvil, igual que el resto de formularios de acceso. */
+@media (max-width: 480px) {
+  .auth-split {
+    margin-top: 1rem;
+    gap: 1rem;
+  }
+
+  .auth-split--box {
+    margin: 1rem auto 1.5rem;
+    padding: 1.25rem 1rem;
+  }
+
+  .auth-split-logo {
+    font-size: 1.9rem;
+  }
+
+  .auth-split-title {
+    font-size: 1.35rem;
+  }
+}

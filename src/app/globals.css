@@ -1,0 +1,2435 @@
+/* =====================================================================
+   HackRadar — tokens de diseño (mismos de la app vieja, hackradar-web).
+   Paleta zinc, solo Inter, tarjetas planas con borde, sin sombras
+   pesadas, SIN verde ni naranja. Modo claro y oscuro.
+   ---------------------------------------------------------------------
+   Tokens canónicos (los que deben usar los componentes nuevos):
+     --bg --surface --surface-2 --border --border-2 --text --muted
+     --accent --accent-ink --accent-soft
+   Alias heredados de la app vieja (para traducir sus clases tal cual):
+     --bg2 --ink --ink2 --ink3 --line --line2
+   Mapeo con los nombres del prompt de mejoras (Fase 5): el prompt
+   pide --bg, --surface, --border, --text, --muted, --accent — todos
+   YA existen con esos nombres desde la migración a Next.js; el
+   hallazgo de la Fase 0 era de la app vieja. Los alias --bg2/--ink/
+   --ink2/--ink3/--line/--line2 equivalen a --surface-2/--text/
+   --ink2/--muted/--border/--border-2. No hay variables de tonos
+   cálidos: los estados usan solo zinc, azul (--blue) y rojo (--red).
+   ===================================================================== */
+
+:root {
+  /* Canónicos */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --border: #e4e4e7;
+  --border-2: #d4d4d8;
+  --text: #09090b;
+  /* Fase 5: --muted oscurecido (tono anterior → #52525b) para que el texto
+     secundario pase WCAG AA (4.5:1) también sobre --surface-2
+     (#f4f4f5): 7.03:1, y 7.73:1 sobre blanco. */
+  --muted: #52525b;
+  --accent: #09090b;
+  --accent-ink: #fafafa;
+  --accent-soft: #f4f4f5;
+
+  /* Alias de la app vieja */
+  --bg2: #f4f4f5;
+  --ink: #09090b;
+  --ink2: #3f3f46;
+  --ink3: #52525b;
+  --line: #e4e4e7;
+  --line2: #d4d4d8;
+
+  /* Acentos de estado (rojo/azul). Fase 5: los tokens cálidos
+     anteriores fueron ELIMINADOS (ver .ai-badge, CVE y severidad,
+     ahora en zinc/azul/rojo). --red oscurecido (tono anterior →
+     #b91c1c) para pasar AA sobre --red-soft: 5.91:1. */
+  --red: #b91c1c;
+  --red-soft: #fef2f2;
+  --blue: #2563eb;
+  --blue-soft: #eff6ff;
+
+  --radius: 12px;
+  --radius-s: 8px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, Menlo,
+    monospace;
+}
+
+[data-theme="dark"] {
+  --bg: #09090b;
+  --surface: #131316;
+  --surface-2: #1f1f23;
+  --border: #27272a;
+  --border-2: #3f3f46;
+  --text: #fafafa;
+  --muted: #a1a1aa;
+  --accent: #fafafa;
+  --accent-ink: #09090b;
+  --accent-soft: #27272a;
+
+  --bg2: #09090b;
+  --ink: #fafafa;
+  --ink2: #d4d4d8;
+  --ink3: #a1a1aa;
+  --line: #27272a;
+  --line2: #3f3f46;
+
+  /* Sin tokens cálidos: eliminados en la Fase 5. */
+  --red: #f87171;
+  --red-soft: #2a1212;
+  --blue: #60a5fa;
+  --blue-soft: #12233f;
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+[role="button"],
+select,
+summary,
+input:not([type="checkbox"]) {
+  /* Fase 5: objetivo táctil mínimo 44×44 px (2.75rem). */
+  min-height: 2.75rem;
+}
+/* Casillas y radios: 24×24 px (mínimo WCAG 2.2 AA). Antes el
+   navegador las pintaba a 13 px (Ajustes, Registro, Salas,
+   Aprender) y eran difíciles de tocar. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 1.5rem;
+  flex: none;
+  accent-color: var(--text);
+}
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: 0.55rem 0.7rem;
+  width: 100%;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+::placeholder {
+  /* Fase 5: sin opacidad — con 0.85 el placeholder bajaba a ~3.7:1.
+     Con --muted directo el contraste es 7.73:1 sobre blanco y
+     7.03:1 sobre --surface-2 (fondo de los inputs). */
+  color: var(--muted);
+  opacity: 1;
+}
+textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text);
+  margin: 0.7rem 0 0.3rem;
+}
+label:first-child {
+  margin-top: 0;
+}
+a {
+  color: var(--text);
+  font-weight: 600;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.2;
+}
+.mono {
+  font-family: var(--mono);
+}
+.hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* ---------- App shell: contenedor 1300, sidebar + contenido fluido ----------
+   Estructura X: contenedor centrado de ~1300 px, sidebar pegado a su
+   borde izquierdo, muro con bordes y columna derecha. Antes 1200 px
+   con 2rem de padding dejaban márgenes enormes en PC. */
+.app {
+  display: flex;
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 1300px;
+  margin: 0 auto;
+}
+.sidebar {
+  display: none;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0 0.9rem calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.9rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.9rem, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 640px) {
+  .main {
+    padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+  }
+}
+@media (min-width: 1024px) {
+  .app {
+    /* Hueco sidebar–muro: 0.75rem y 1rem de padding lateral — el menú
+       queda pegado al borde izquierdo del contenedor (estilo X). */
+    gap: 0.75rem;
+    padding: 0 1rem;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch;
+  }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    width: 275px;
+    flex: none;
+    padding: 2rem 0;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    background: var(--bg);
+  }
+  /* Borde entre sidebar y muro (estilo X): solo cuando el sidebar
+     existe; en la bienvenida (sin sidebar) no hay borde suelto. */
+  .sidebar + .main {
+    border-left: 1px solid var(--border);
+  }
+  .main {
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    padding: 2rem 0 3rem 1.25rem;
+  }
+  .bottombar {
+    display: none !important;
+  }
+  /* En PC la cabecera móvil no existe: su tira (~3.3rem) empujaba el
+     título de la página más abajo que la marca del sidebar. El tema
+     ya vive en el sidebar y el punto de conexión también se mudó ahí. */
+  .mobilehead {
+    display: none !important;
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* Objetivo táctil mínimo 44 px (2.75rem): antes el enlace medía
+     ~18 px de alto en la cabecera móvil. */
+  min-height: 2.75rem;
+  font-weight: 800;
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-decoration: none;
+  color: var(--text);
+}
+.brand .dim {
+  color: var(--muted);
+}
+/* Logo oficial (public/hackradar-logo.jpg) en el encabezado: en
+   la cabecera móvil va un poco más chico que en el sidebar. */
+.brand-logo {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  flex: none;
+}
+.topbar .brand-logo {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.brandsub {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin: 0.35rem 0 0;
+  line-height: 1.35;
+}
+.navlist {
+  margin-top: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.navlist-label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  /* Alineada con el texto de los ítems, no con sus iconos:
+     0.75rem de padding + 20 px de icono + 0.75rem de gap. */
+  padding: 0 0.75rem 0 2.5rem;
+  margin: 0 0 0.3rem;
+}
+.navitem {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  min-height: 2.75rem;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  width: 100%;
+  text-decoration: none;
+}
+.navitem svg {
+  flex: none;
+}
+.navitem:hover {
+  background: var(--surface-2);
+}
+.navitem.active {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.navbadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  margin-left: auto;
+}
+/* Botón grande "Publicar" del sidebar (estilo X: ancho completo,
+   redondeado, abre el composer). */
+.side-post {
+  width: 100%;
+  border-radius: 999px;
+  justify-content: center;
+  margin-top: 1.25rem;
+  min-height: 3rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+/* Fila de herramientas del pie del sidebar: tema + punto de conexión
+   (la cabecera móvil no existe en PC, así que viven aquí). */
+.side-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.side-tools .btn {
+  flex: 1;
+  justify-content: flex-start;
+}
+.side-foot {
+  margin-top: auto;
+  padding-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.side-user {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-decoration: none;
+  color: var(--text);
+}
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  flex: none;
+  font-size: 0.95rem;
+  overflow: hidden;
+}
+.avatar.sm {
+  width: 32px;
+  height: 32px;
+  font-size: 0.8125rem;
+}
+.avatar.lg {
+  width: 64px;
+  height: 64px;
+  font-size: 1.5rem;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Barra inferior móvil */
+.bottombar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex;
+  z-index: 40;
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom, 0px));
+}
+.bottombar a {
+  flex: 1;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.5rem 0.1rem 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  min-height: 3.4rem;
+  min-width: 0;
+  text-decoration: none;
+}
+.bottombar a svg {
+  box-sizing: content-box;
+  padding: 0.18rem 0.7rem;
+  border-radius: 999px;
+}
+.bottombar a.active {
+  color: var(--text);
+  font-weight: 600;
+}
+.bottombar a.active svg {
+  background: var(--text);
+  color: var(--bg);
+}
+/* Botón central "+" (crear) de la barra inferior móvil: mismo
+   tamaño que los enlaces, con el icono en un círculo sólido elevado. */
+.bottombar button.create-btn {
+  flex: 1;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.5rem 0.1rem 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  min-height: 3.4rem;
+  min-width: 0;
+}
+.bottombar button.create-btn .create-fab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-top: -1.35rem;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  border: 3px solid var(--surface);
+}
+
+/* ---------- Hojas inferiores (bottom sheets) ---------- */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 9, 11, 0.45);
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  width: 100%;
+  max-height: 82dvh;
+  overflow-y: auto;
+  padding: 0.5rem 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  animation: sheet-up 0.18s ease-out;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(2rem);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+@media (min-width: 1024px) {
+  .sheet-overlay {
+    align-items: flex-end;
+  }
+  .sheet {
+    max-width: 32rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+    border-radius: 16px;
+  }
+}
+.sheet-handle {
+  width: 2.5rem;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-2);
+  margin: 0.25rem auto 0.5rem;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.sheet-head h2 {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+.sheet-list {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.25rem;
+}
+
+/* ---------- Punto de conexión (cabecera) ---------- */
+.conn-dot-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 50%;
+  text-decoration: none;
+}
+.conn-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  background: transparent;
+  flex: none;
+}
+.conn-dot.ok {
+  border-color: var(--text);
+  background: var(--text);
+}
+.conn-dot.down {
+  border-color: var(--red);
+  background: var(--red);
+}
+/* Único estado expandido: servidor configurado y sin respuesta.
+   Puede encogerse con puntos suspensivos: en móvil la cabecera es
+   estrecha y sin esto la píldora desbordaba la pantalla. */
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Cabecera móvil: en pantallas angostas el interruptor de tema es
+   solo icono (tiene aria-label) para que quepan el punto de
+   conexión y el botón Más. En PC el botón Más no existe: el
+   sidebar cubre toda la navegación. */
+.mobilehead .theme-toggle-text {
+  display: none;
+}
+@media (min-width: 640px) {
+  .mobilehead .theme-toggle-text {
+    display: inline;
+  }
+}
+@media (min-width: 1024px) {
+  .topbar-more {
+    display: none !important;
+  }
+}
+
+/* Cabecera móvil */
+.mobilehead {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  margin: 0 -0.9rem;
+  padding: 0 0.9rem;
+}
+@media (min-width: 640px) {
+  .mobilehead {
+    margin: 0 -1.25rem;
+    padding: 0 1.25rem;
+  }
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0 0.55rem;
+}
+.topbar .brand {
+  font-size: 1.15rem;
+}
+@media (min-width: 1024px) {
+  .topbar .brand {
+    display: none;
+  }
+  .topbar {
+    padding-top: 0;
+  }
+}
+.topbar .spacer {
+  flex: 1;
+}
+
+/* ---------- Componentes base ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-top: 1rem;
+}
+.card.flat {
+  background: var(--surface-2);
+}
+.card h3 {
+  font-size: 1rem;
+}
+.sec-head {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+.sec-head h1 {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.sec-head p {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  max-width: 42rem;
+}
+.sec-head .actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-s);
+  padding: 0.55rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 2.75rem;
+}
+.btn:hover {
+  background: var(--surface-2);
+}
+.btn.accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.btn.accent:hover {
+  opacity: 0.88;
+  background: var(--accent);
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.btn.ghost:hover {
+  background: var(--surface-2);
+}
+.btn.small {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.82rem;
+  min-height: 2.75rem;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.8rem;
+}
+
+.empty {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--border-2);
+  border-radius: var(--radius);
+  margin-top: 1rem;
+  background: var(--surface);
+}
+.empty .big {
+  font-size: 2.2rem;
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.empty h3 {
+  font-size: 1.05rem;
+}
+.empty p {
+  color: var(--muted);
+  font-size: 0.92rem;
+  max-width: 30rem;
+  margin: 0.4rem auto 0;
+}
+.empty .btn {
+  margin-top: 1rem;
+}
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.empty-actions .btn {
+  margin-top: 1rem;
+}
+
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  background: var(--text);
+  color: var(--bg);
+  flex: none;
+}
+
+/* En pantallas chicas la insignia DEMO no cabe en la cabecera
+   móvil (marca + insignia + punto + Más + tema = 396px y el
+   viewport es 360px): se oculta bajo 430px. Solo afecta al modo
+   demo (?demo=1); los usuarios reales no la ven nunca. */
+@media (max-width: 430px) {
+  .topbar .demo-badge {
+    display: none;
+  }
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text);
+}
+.tag.accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.chips {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.rowtags {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin: 1rem 0 0;
+}
+
+/* Resumen del día (Inicio) */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+.stat {
+  text-align: center;
+  padding: 0.5rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+.stat b {
+  display: block;
+  font-size: 1.15rem;
+}
+.stat span {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.xpbar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin-top: 0.75rem;
+}
+.xpbar i {
+  display: block;
+  height: 100%;
+  background: var(--text);
+}
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rank-badge.top {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Historias */
+.stories {
+  display: flex;
+  gap: 0.7rem;
+  overflow-x: auto;
+  padding: 0.9rem 0.1rem 0.2rem;
+  scrollbar-width: none;
+}
+.stories::-webkit-scrollbar {
+  display: none;
+}
+.story {
+  flex: none;
+  width: 76px;
+  text-align: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text);
+  min-height: 0;
+}
+.story .ring {
+  display: block;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 2px solid var(--text);
+  padding: 2px;
+  margin: 0 auto;
+}
+/* Historia ya vista: sin anillo (solo borde tenue). */
+.story.seen .ring {
+  border-color: var(--border-2);
+}
+/* Cara del avatar dentro del anillo: iniciales sobre el color propio
+   del usuario; nunca el texto de la historia (eso deformaba el círculo). */
+.story .ring .story-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  color: #fafafa;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  overflow: hidden;
+}
+.story small {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tira de reels (Inicio): carrusel horizontal a todo el ancho de la
+   columna, con snap; las tarjetas crecen en PC. */
+.reel-strip {
+  display: flex;
+  gap: 0.7rem;
+  overflow-x: auto;
+  padding: 0.2rem 0.1rem 0.4rem;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+.reel-strip::-webkit-scrollbar {
+  display: none;
+}
+.reel-card {
+  flex: none;
+  width: 168px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+  text-decoration: none;
+  color: var(--text);
+  text-align: left;
+  padding: 0;
+  min-height: 0;
+  scroll-snap-align: start;
+}
+@media (min-width: 1024px) {
+  .reel-card {
+    width: 200px;
+  }
+}
+.reel-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 13;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.reel-card .body {
+  padding: 0.55rem 0.65rem 0.7rem;
+}
+.reel-card .body b {
+  display: block;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+.reel-card .body span {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+/* La línea de metadatos (duración · vistas · me gusta) no se parte a
+   media frase en móvil angosto: se recorta con elipsis. */
+.reel-card .body > span:not(.ai-badge) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Insignia "Hecho con IA" (Fase 5): blanca/zinc con icono de destellos
+   (el icono lo pone el componente). Fondo
+   blanco fijo en ambos temas para que se lea sobre el póster oscuro
+   del reel y sobre la tarjeta clara: #09090b sobre #ffffff = 19.9:1. */
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #09090b;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  margin-top: 0.3rem;
+}
+
+/* Muro */
+.post {
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+.post:first-child {
+  border-top: 0;
+  padding-top: 0.2rem;
+}
+.post:last-child {
+  padding-bottom: 0.2rem;
+}
+.post .head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+.post .head .who {
+  min-width: 0;
+}
+.post .head .who b {
+  font-size: 0.92rem;
+}
+.post .head .who span {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.post p.body-text {
+  margin: 0;
+  font-size: 0.95rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.post .post-img {
+  margin-top: 0.6rem;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  display: block;
+}
+.post .meta {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.55rem;
+  align-items: center;
+}
+.post .meta .counts {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.post .reply {
+  margin: 0.7rem 0 0 1.2rem;
+  padding-left: 0.8rem;
+  border-left: 2px solid var(--border-2);
+}
+.post .quote {
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  font-size: 0.88rem;
+  color: var(--ink2);
+}
+.charcount {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* Formularios de acceso */
+.auth-wrap {
+  max-width: 26rem;
+  margin: 2.5rem auto 0;
+}
+.auth-wrap .card {
+  margin-top: 0;
+}
+.auth-wrap h1 {
+  font-size: 1.4rem;
+}
+.auth-wrap .sub {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin: 0.35rem 0 0;
+}
+
+/* Login en PC: tarjeta más ancha + panel de valor a un lado (Fase 3).
+   En móvil el layout es el mismo de antes: solo la tarjeta. */
+.auth-layout {
+  max-width: 26rem;
+  margin: 2.5rem auto 0;
+}
+.auth-side {
+  display: none;
+}
+@media (min-width: 900px) {
+  .auth-layout {
+    display: flex;
+    gap: 3rem;
+    align-items: center;
+    justify-content: center;
+    max-width: 62rem;
+    margin-top: 4rem;
+    padding: 0 1.5rem;
+  }
+  .auth-side {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    max-width: 28rem;
+  }
+  .auth-side h2 {
+    font-size: 1.9rem;
+    line-height: 1.2;
+    margin: 0 0 0.7rem;
+  }
+  .auth-side .lead {
+    color: var(--muted);
+    font-size: 1rem;
+    margin: 0 0 1.2rem;
+  }
+  .auth-side ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+  .auth-side li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .auth-side li svg {
+    flex: none;
+    margin-top: 0.15rem;
+  }
+  .auth-layout .auth-wrap {
+    flex: 1;
+    max-width: 28rem;
+    margin: 0;
+  }
+}
+
+/* Formularios de acceso compactos en móvil (Fase 3): cada paso del
+   registro cabe sin scroll en un teléfono de 360×740. Solo se
+   aprietan márgenes y rellenos; los objetivos táctiles no se tocan. */
+@media (max-width: 480px) {
+  .auth-wrap {
+    margin-top: 1rem;
+  }
+  .auth-wrap .card {
+    padding: 0.85rem;
+  }
+  .auth-wrap h1 {
+    font-size: 1.25rem;
+  }
+  .auth-wrap label {
+    margin-top: 0.55rem;
+  }
+  .auth-wrap input {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+  .auth-wrap .notice {
+    font-size: 0.88rem;
+    padding: 0.5rem 0.7rem;
+    margin-top: 0.6rem;
+  }
+  .auth-wrap .form-actions {
+    margin-top: 0.6rem;
+  }
+  .auth-wrap .hint {
+    margin-top: 0.6rem;
+  }
+}
+.notice {
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  border-radius: var(--radius-s);
+  padding: 0.7rem 0.85rem;
+  font-size: 0.9rem;
+  margin-top: 0.9rem;
+}
+.notice.error {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* =====================================================================
+   Fase 2 — Inicio, publicaciones y reels
+   ===================================================================== */
+
+/* ---------- Inicio: dos columnas en PC (muro + columna derecha) ---------- */
+.home-layout {
+  display: block;
+}
+.home-aside {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .home-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 1rem;
+    align-items: start;
+  }
+  /* Borde derecho del muro (estilo X): el muro es la columna central
+     con bordes a ambos lados; la columna derecha queda fuera. */
+  .home-feed {
+    min-width: 0;
+    border-right: 1px solid var(--border);
+    padding-right: 1.25rem;
+  }
+  .home-aside {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 1rem;
+  }
+  .home-aside .card {
+    margin-top: 1rem;
+  }
+  .home-aside .card:first-child {
+    margin-top: 1rem;
+  }
+}
+/* ---------- Pestañas del muro (estilo X: texto con subrayado) ---------- */
+.feed-tabs {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.feed-tab {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 0.6rem 0.15rem;
+  min-height: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.feed-tab:hover {
+  color: var(--text);
+}
+.feed-tab.active {
+  color: var(--text);
+  font-weight: 700;
+  border-bottom-color: var(--text);
+}
+@media (min-width: 1024px) {
+  /* En PC las pestañas quedan fijas arriba del muro al hacer scroll,
+     como en X. En móvil no: chocarían con la cabecera móvil. */
+  .feed-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+  }
+}
+/* ---------- Buscador de la columna derecha (estilo X) ---------- */
+.rail-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 0.9rem;
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  color: var(--muted);
+}
+.rail-search input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  flex: 1;
+  min-width: 0;
+}
+.rail-search input:focus-visible {
+  outline: none;
+}
+.rail-search:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.rail-search svg {
+  flex: none;
+}
+.aside-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.6rem;
+}
+.aside-list a {
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.aside-list p {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* ---------- Compositor compacto (Fase 2) ---------- */
+.composer-collapsed {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.composer-prompt {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.55rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  min-height: 2.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.composer-icon-btn {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text);
+  padding: 0;
+}
+.composer-icon-btn:hover {
+  background: var(--surface-2);
+}
+.composer-expanded {
+  margin-top: 1rem;
+}
+.composer-photo-preview {
+  margin-top: 0.6rem;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  display: block;
+}
+
+/* ---------- Tarjeta de resumen compacta (Fase 2) ---------- */
+/* Una línea en móvil: XP · racha · nivel. Sin barra llena sin sentido:
+   si ya eres Súper Hacker la barra se oculta y se explica el máximo. */
+.summary-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-size: 0.95rem;
+}
+.summary-line b {
+  font-size: 1.05rem;
+}
+.summary-line .sep {
+  color: var(--muted);
+}
+.summary-note {
+  margin: 0.45rem 0 0;
+  color: var(--ink2);
+  font-size: 0.9rem;
+}
+.summary-explainer {
+  margin: 0.55rem 0 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+/* ---------- Barra de acciones de publicación (Fase 2) ---------- */
+/* Cuatro acciones visibles + menú "⋯". Cabe en una línea a 360 px:
+   botones compactos, sin etiquetas largas. */
+.post-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  margin-top: 0.7rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+}
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.35rem 0.55rem;
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+.action-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.action-btn.active {
+  color: var(--text);
+}
+.action-btn .count {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.post-actions .spacer {
+  flex: 1;
+}
+/* Popover de reacciones: aparece al tocar/mantener Reaccionar. */
+.reaction-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.4rem);
+  z-index: 20;
+  display: flex;
+  gap: 0.15rem;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: 999px;
+  padding: 0.3rem 0.4rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.reaction-pop button {
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.35rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+.reaction-pop button:hover {
+  background: var(--surface-2);
+}
+.reaction-pop button.picked {
+  background: var(--accent-soft);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+/* Menú "⋯" de la publicación (Fase 2; desde la Fase 4 el componente
+   único es <OverflowMenu> y los estilos genéricos son
+   .overflow-menu, abajo). */
+.post-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.4rem);
+  z-index: 20;
+  min-width: 11rem;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-s);
+  padding: 0.25rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.post-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text);
+  min-height: 2.75rem;
+}
+.post-menu button:hover {
+  background: var(--surface-2);
+}
+.post-menu button.danger {
+  color: var(--red);
+}
+
+/* Menú "⋯" único (Fase 4, <OverflowMenu>): mismo aspecto que
+   .post-menu, pero abre hacia abajo en tarjetas. Con .up abre hacia
+   arriba (barra de acciones de la publicación). */
+.overflow-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 20;
+  min-width: 11rem;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-s);
+  padding: 0.25rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.overflow-menu.up {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
+}
+.overflow-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text);
+  min-height: 2.75rem;
+}
+.overflow-menu button:hover {
+  background: var(--surface-2);
+}
+.overflow-menu button.danger {
+  color: var(--red);
+}
+
+/* Diálogo de confirmación único (Fase 4, <ConfirmDialog>): centrado,
+   con fondo oscuro; el botón de confirmar es .btn.danger. */
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 9, 11, 0.55);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.dialog {
+  width: 100%;
+  max-width: 26rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+  padding: 1.1rem 1.2rem 1.2rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+}
+.dialog h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.4rem;
+}
+.dialog p {
+  margin: 0;
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.dialog-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+/* Botón destructivo (confirmar un borrado). */
+.btn.danger {
+  color: var(--red);
+  border-color: var(--red);
+  background: transparent;
+}
+.btn.danger:hover {
+  background: var(--red-soft);
+}
+
+/* Filas de retos y ranking de CTF (Fase 4): tipografía mínima de
+   14 px también en etiquetas y puntos. */
+.ctf-row {
+  font-size: 0.875rem;
+}
+.ctf-row .tag {
+  font-size: 0.875rem;
+}
+.post-confirm {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.7rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--red);
+  background: var(--red-soft);
+  border-radius: var(--radius-s);
+  font-size: 0.9rem;
+}
+.post-confirm p {
+  margin: 0;
+  flex: 1;
+  min-width: 10rem;
+}
+.post-comment-box {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.post-comment-box input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- Reels: un reel por pantalla, scroll-snap (Fase 2) ---------- */
+.reels-feed {
+  /* Casi toda la pantalla, pero dejando hueco para la cabecera fija
+     de arriba y la barra inferior de abajo: si el reel ocupara todo
+     el alto, sus acciones (abajo a la derecha) quedarían tapadas por
+     la barra inferior. En PC no hay barra inferior. */
+  height: calc(100dvh - 8.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scroll-margin-top: 4rem;
+  max-width: 430px;
+  margin: 1rem auto 0;
+  scrollbar-width: none;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.reels-feed::-webkit-scrollbar {
+  display: none;
+}
+.reels-feed .reel-item {
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+@media (min-width: 1024px) {
+  .reels-feed {
+    height: calc(100dvh - 4rem);
+  }
+}
+
+/* =====================================================================
+   Fase 5 — Sistema visual, color y accesibilidad
+   ===================================================================== */
+
+/* ---------- Movimiento reducido: sin animaciones ni transiciones ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Rejilla de tarjetas (PC: 2–3 columnas) ----------
+   Comunidades, Equipos, Páginas, Salas y CVE: 1 columna en móvil,
+   2 en tablet, 3 en PC. Las tarjetas dentro no llevan margin-top. */
+.card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+.card-grid > .card {
+  margin-top: 0;
+}
+@media (min-width: 640px) {
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Punto de dificultad (Aprender): escala de grises ----------
+   Un punto junto al texto "Nivel …": claro = Principiante, medio =
+   Intermedio, oscuro = Avanzado. Sin color. */
+.diff-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--border-2);
+}
+.diff-dot.mid {
+  background: var(--muted);
+}
+.diff-dot.high {
+  background: var(--text);
+}
+
+/* ---------- Alerta CVE: tarjeta zinc con borde e icono de escudo ----------
+   Sustituye a la caja anterior: mismo .card, sin fondo de color. El
+   icono va junto al título (ver CveContent). */
+.cve-notice {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+}
+.cve-notice > svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+/* ---------- Aula de aprendizaje ---------- */
+.learning-hub {
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+.learning-hero {
+  padding: 1.3rem 0 0.4rem;
+}
+.learning-hero h1 {
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  letter-spacing: -0.035em;
+}
+.learning-hero > p:last-child {
+  max-width: 62ch;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.learning-eyebrow {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.learning-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.learning-lab-grid,
+.learning-resource-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+}
+.learning-stat {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.learning-stat > span,
+.learning-stat small {
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+.learning-stat strong {
+  font-size: 1.3rem;
+}
+.learning-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.learning-section-heading h2,
+.learning-resource-grid h2,
+.learning-premium h2 {
+  font-size: 1.15rem;
+}
+.learning-profile-form {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 1rem;
+}
+.learning-goals {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.learning-goals legend {
+  margin-bottom: 0.45rem;
+  font-weight: 600;
+}
+.learning-goals > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.learning-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+.learning-goal input {
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 1.5rem;
+}
+.learning-profile-summary p,
+.learning-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.learning-course-section {
+  display: grid;
+  gap: 0.8rem;
+}
+.learning-note {
+  margin: 0;
+}
+.learning-lab-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-height: 14rem;
+  margin-top: 0;
+  border-color: var(--border);
+}
+.learning-lab-card.selected {
+  border-color: var(--text);
+}
+.learning-lab-meta,
+.learning-lab-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.learning-lab-card h3 {
+  font-size: 1rem;
+}
+.learning-lab-card > p {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.learning-lab-footer {
+  justify-content: space-between;
+}
+.learning-lab-footer small {
+  color: var(--muted);
+}
+.learning-done,
+.learning-recommended {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.learning-terminal-card {
+  display: grid;
+  gap: 0.8rem;
+}
+.learning-terminal {
+  overflow: hidden;
+  border: 1px solid #30343b;
+  border-radius: var(--radius-s);
+  background: #101216;
+  color: #e5e7eb;
+}
+.learning-terminal-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid #30343b;
+  color: #aeb4bf;
+  font-size: 0.78rem;
+}
+.learning-terminal-output {
+  min-height: 8rem;
+  max-height: 19rem;
+  overflow-y: auto;
+  padding: 0.8rem;
+  font-family: var(--mono);
+  font-size: 0.83rem;
+}
+.learning-terminal-output p {
+  margin: 0 0 0.35rem;
+}
+.learning-terminal-welcome {
+  color: #aeb4bf;
+}
+.learning-terminal-entry {
+  margin-top: 0.75rem;
+}
+.learning-terminal-entry p > span,
+.learning-terminal-form label > span {
+  color: #a7f3d0;
+}
+.learning-terminal-entry pre {
+  margin: 0.25rem 0 0;
+  color: #d1d5db;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.learning-terminal-entry pre.error {
+  color: #fca5a5;
+}
+.learning-terminal-success {
+  margin-top: 0.8rem !important;
+  color: #a7f3d0;
+}
+.learning-terminal-form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem;
+  border-top: 1px solid #30343b;
+}
+.learning-terminal-form label {
+  margin: 0;
+  color: #aeb4bf;
+  font-family: var(--mono);
+}
+.learning-terminal-form input {
+  min-width: 0;
+  border-color: #3a404a;
+  background: #171a20;
+  color: #f9fafb;
+  font-family: var(--mono);
+}
+.learning-terminal-form input:focus {
+  border-color: #9ca3af;
+  outline-color: #9ca3af;
+}
+.learning-hint summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.learning-hint code {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.learning-cve-report {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+.learning-cve-report h3 {
+  margin-bottom: 0.7rem;
+}
+.learning-cve-report dl {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.25fr) 1fr;
+  gap: 0.5rem 1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.learning-cve-report dt {
+  font-weight: 700;
+}
+.learning-cve-report dd {
+  margin: 0;
+  color: var(--muted);
+}
+.learning-cve-report > a,
+.learning-link-list a {
+  color: var(--text);
+  text-underline-offset: 0.18em;
+}
+.learning-resource-grid .card {
+  margin-top: 0;
+}
+.learning-resource-grid .card > p:not(.learning-eyebrow) {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.learning-link-list {
+  display: grid;
+  gap: 0.55rem;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+.learning-premium {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.learning-premium p:last-child {
+  max-width: 70ch;
+  margin-bottom: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+@media (min-width: 640px) {
+  .learning-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .learning-resource-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .learning-lab-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .learning-section-heading,
+  .learning-premium {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .learning-terminal-form {
+    grid-template-columns: 1fr auto;
+  }
+  .learning-terminal-form label {
+    grid-column: 1 / -1;
+  }
+  .learning-cve-report dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =====================================================================
+   Subagente G — responsive móvil (2026-12-09)
+   Hallazgos de la auditoría en 360/390/430/768 px (ver
+   capturas/online/antes/auditoria-responsive.json).
+   ===================================================================== */
+
+/* ---------- Reels: menos cromo sobre el feed en móvil ----------
+   El feed vertical empezaba ~370 px bajo el borde superior (cabecera
+   + título + tarjeta de subida + filtros en dos filas) y su alto
+   calc(100dvh - 8.5rem) dejaba el título y las acciones del primer
+   reel bajo el pliegue: había que desplazar la página ~300 px para
+   verlos. Con los filtros en una sola fila con scroll horizontal y
+   la tarjeta de subida más compacta, el feed sube ~70 px y el
+   desplazamiento necesario baja a ~230 px; al desplazar, el reel
+   cabe exacto entre la cabecera fija y la barra inferior. */
+@media (max-width: 1023px) {
+  .reels-page .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 0.2rem;
+  }
+  .reels-page .chips::-webkit-scrollbar {
+    display: none;
+  }
+  .reels-page > .card {
+    padding: 0.7rem 0.85rem;
+    margin-top: 0.6rem;
+  }
+}
+
+/* ---------- Tablas con scroll horizontal (Planes) ----------
+   La tabla comparativa mide ~517 px y en móvil vive dentro de un
+   contenedor con scroll, pero nada avisaba de que se podía deslizar:
+   la columna Avanzado quedaba cortada a la mitad sin pista visual.
+   .table-scroll-hint solo se muestra en móvil, donde la tabla
+   desborda; en tablet/PC la tabla cabe y el aviso no aparece. */
+.table-scroll {
+  scrollbar-width: thin;
+}
+.table-scroll-hint {
+  display: none;
+}
+@media (max-width: 640px) {
+  .table-scroll-hint {
+    display: block;
+  }
+}
+
+/* =====================================================================
+   /descargar — descarga de la APK Android (2026-12-12)
+   Hero con maqueta de teléfono en CSS puro (sin imágenes nuevas),
+   tarjetas de funciones, pasos de instalación y avisos. Solo tokens
+   zinc existentes: funciona en claro y oscuro sin colores nuevos.
+   ===================================================================== */
+.dl-hero {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+  margin-top: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.dl-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dl-eyebrow-logo {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.dl-hero-copy h2 {
+  font-size: clamp(1.6rem, 4.5vw, 2.3rem);
+  letter-spacing: -0.03em;
+  max-width: 16ch;
+}
+.dl-lead {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  max-width: 36rem;
+}
+.dl-actions {
+  margin-top: 1.25rem;
+}
+.dl-download {
+  padding: 0.75rem 1.25rem;
+  font-size: 1rem;
+  border-radius: 999px;
+}
+.dl-actions .hint {
+  margin: 0.6rem 0 0;
+  max-width: 32rem;
+}
+.dl-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 1.5rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.dl-meta dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dl-meta dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Maqueta decorativa del teléfono (aria-hidden en el JSX). */
+.dl-phone {
+  justify-self: center;
+  width: min(300px, 100%);
+  padding: 0.9rem 0.9rem 0.7rem;
+  border: 1px solid var(--border-2);
+  border-radius: 2rem;
+  background: var(--bg);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.12);
+}
+.dl-phone-notch {
+  width: 5.5rem;
+  height: 0.35rem;
+  margin: 0 auto 0.9rem;
+  border-radius: 999px;
+  background: var(--border-2);
+}
+.dl-phone-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.dl-phone-logo {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.dl-dim {
+  color: var(--muted);
+}
+.dl-phone-dot {
+  margin-left: auto;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.dl-phone-tabs {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.9rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.dl-phone-tabs .active {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--text);
+}
+.dl-phone-post {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.dl-avatar {
+  flex: none;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+}
+.dl-avatar.alt {
+  background: var(--blue-soft);
+}
+.dl-phone-post > div {
+  flex: 1;
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+  padding-top: 0.25rem;
+}
+.dl-bar {
+  display: block;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.dl-bar.strong {
+  width: 55%;
+  background: var(--border-2);
+  border-color: transparent;
+}
+.dl-bar.short {
+  width: 70%;
+}
+.dl-phone-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 0.85rem;
+}
+.dl-phone-card b,
+.dl-phone-card span {
+  display: block;
+}
+.dl-phone-card span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.dl-phone-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0.4rem 0.2rem;
+  color: var(--muted);
+}
+.dl-phone-create {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.dl-grid {
+  display: grid;
+  gap: 1rem;
+}
+.dl-feature {
+  margin-top: 1rem;
+}
+.dl-feature-icon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-bottom: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+.dl-feature p {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.dl-steps ol {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dl-steps li {
+  display: flex;
+  gap: 0.8rem;
+}
+.dl-step-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+.dl-steps p {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  max-width: 42rem;
+}
+.dl-notes ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.8rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.dl-notes b {
+  color: var(--text);
+}
+@media (min-width: 640px) {
+  .dl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dl-meta {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .dl-hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    padding: 2rem;
+  }
+}
+@media (max-width: 480px) {
+  .dl-download {
+    width: 100%;
+  }
+}

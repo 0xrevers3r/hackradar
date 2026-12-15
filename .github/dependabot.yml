@@ -1,0 +1,8 @@
+# Actualizaciones semanales de dependencias npm.
+# Dependabot abre PRs; la comunidad los revisa y los fusiona.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"

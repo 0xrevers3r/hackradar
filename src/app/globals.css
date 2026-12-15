@@ -277,17 +277,29 @@ h3 {
 .brand .dim {
   color: var(--muted);
 }
-/* Logo oficial (public/hackradar-logo.jpg) en el encabezado: en
-   la cabecera móvil va un poco más chico que en el sidebar. */
+/* Marca en texto (BrandLogo): "R" en cuadrado zinc, sin imagen.
+   En la cabecera móvil va un poco más chica que en el sidebar. */
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  user-select: none;
+  flex: none;
+}
 .brand-logo {
   width: 2rem;
   height: 2rem;
   border-radius: 8px;
-  flex: none;
+  font-size: 1.15rem;
 }
 .topbar .brand-logo {
   width: 1.75rem;
   height: 1.75rem;
+  font-size: 1rem;
 }
 .brandsub {
   font-size: 0.8125rem;
@@ -2180,7 +2192,7 @@ h3 {
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 6px;
-  object-fit: cover;
+  font-size: 0.85rem;
 }
 .dl-hero-copy h2 {
   font-size: clamp(1.6rem, 4.5vw, 2.3rem);
@@ -2252,7 +2264,7 @@ h3 {
   width: 1.6rem;
   height: 1.6rem;
   border-radius: 7px;
-  object-fit: cover;
+  font-size: 0.9rem;
 }
 .dl-dim {
   color: var(--muted);

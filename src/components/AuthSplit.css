@@ -34,15 +34,14 @@
   gap: 0.75rem;
 }
 
-/* Logo oficial (public/hackradar-logo.jpg): cuadrado negro con la
-   "R" y la línea azul de pulso. En modo oscuro su fondo negro se
-   funde con la página y solo se ven la "R" y la línea; en modo
-   claro se ve el cuadrado negro. Es la marca, está bien así. */
+/* Marca en texto (BrandLogo): "R" en cuadrado zinc. El fondo y el
+   color salen de .brand-mark en globals.css y se invierten solos
+   entre modo claro y oscuro. */
 .auth-split-logo-img {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 10px;
-  flex: none;
+  font-size: 1.55rem;
 }
 
 .auth-split-logo-word > span {
@@ -417,6 +416,7 @@
   .auth-split--box .auth-split-logo-img {
     width: 3rem;
     height: 3rem;
+    font-size: 1.7rem;
   }
 }
 

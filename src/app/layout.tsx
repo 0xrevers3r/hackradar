@@ -25,12 +25,8 @@ export const metadata: Metadata = {
   title: "HackRadar — La comunidad hacker de México",
   description:
     "Hackatones, CTF, salas de práctica, equipos y CVE colaborativo. La comunidad hacker de México.",
-  /* Favicon: el logo oficial (public/hackradar-logo.jpg). Tiene
-     preferencia sobre el favicon.ico de app/. */
-  icons: {
-    icon: "/hackradar-logo.jpg",
-    apple: "/hackradar-logo.jpg",
-  },
+  /* Sin favicon propio: la marca es texto (BrandLogo) y no hay
+     imagen que referenciar; queda el comportamiento por defecto. */
 };
 
 export const viewport: Viewport = {

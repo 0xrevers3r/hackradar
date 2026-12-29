@@ -2509,3 +2509,44 @@ h3 {
   .case-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
   .case-panel { display: grid; gap: 0.55rem; align-content: start; }
 }
+
+/* Fase 1 front móvil: siguiente paso, ruta y filtros de Aprender.
+   Objetivos táctiles de 44 px (2.75rem), sin scroll horizontal. */
+.next-step { display: grid; gap: 0.45rem; }
+.next-step h2 { font-size: 1.05rem; margin: 0; overflow-wrap: anywhere; }
+.next-step-meta { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.next-step-cta { justify-self: start; min-height: 2.75rem; }
+.learning-progress {
+  display: block; height: 0.45rem; border-radius: 999px;
+  background: var(--border); overflow: hidden;
+}
+.learning-progress > span {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--text); transition: width 0.2s ease-out;
+}
+.learning-route {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem;
+}
+.learning-route-level {
+  display: grid; gap: 0.3rem; text-align: left; min-height: 2.75rem;
+  padding: 0.7rem 0.8rem; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface);
+  color: var(--text); cursor: pointer; font: inherit;
+}
+.learning-route-level.active { border-color: var(--text); }
+.learning-route-name { font-weight: 650; }
+.learning-route-count { color: var(--muted); font-size: 0.83rem; }
+.learning-filters { display: grid; gap: 0.5rem; }
+.chip-btn {
+  min-height: 2.75rem; padding: 0.55rem 0.9rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--muted); cursor: pointer; font: inherit; font-size: 0.9rem;
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.chip-btn.active { color: var(--bg); background: var(--text); border-color: var(--text); font-weight: 650; }
+.learning-card-progress { display: grid; gap: 0.35rem; color: var(--muted); font-size: 0.83rem; }
+.notice .btn { margin-top: 0.5rem; min-height: 2.75rem; }
+.bottombar a, .bottombar button.create-btn { white-space: nowrap; }
+@media (min-width: 1024px) {
+  .learning-route { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

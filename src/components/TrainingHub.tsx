@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useDemoMode } from "@/lib/demo-mode";
 import {
   isSupabaseConfigured,
@@ -122,6 +123,8 @@ function lessonToLab(lesson: TrainingLesson): Lab {
     hints: lesson.hints,
     report: lesson.cve_report ?? undefined,
     courseId: lesson.course_id,
+    topic: lesson.topic || lesson.category,
+    slug: lesson.slug,
   };
 }
 
@@ -234,7 +237,8 @@ export function TrainingHub() {
   const [draftGoals, setDraftGoals] = useState<Goal[]>(["web"]);
   const [profileEditing, setProfileEditing] = useState<boolean | null>(null);
   const [writeWarning, setWriteWarning] = useState("");
-  const [selectedId, setSelectedId] = useState(DEMO_LAB_IDS[0]);
+  const [selectedIdState, setSelectedId] = useState(DEMO_LAB_IDS[0]);
+  const [selectionTouched, setSelectionTouched] = useState(false);
   const [terminalInput, setTerminalInput] = useState("");
   const [terminalEntries, setTerminalEntries] = useState<TerminalEntry[]>([]);
 
@@ -262,6 +266,11 @@ export function TrainingHub() {
   const [demoCase, setDemoCase] = useState<unknown>(null);
   const [commandError, setCommandError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [levelFilter, setLevelFilter] = useState<"Todos" | Level>("Todos");
+  const [topicFilter, setTopicFilter] = useState("Todos");
+  const [reloadKey, setReloadKey] = useState(0);
+  const searchParams = useSearchParams();
+  const requestedLesson = searchParams.get("leccion");
 
   /* Modo servidor: cursos y lecciones desde Supabase (vista pública,
      sin comandos esperados), progreso, perfil de aprendizaje y días
@@ -335,7 +344,7 @@ export function TrainingHub() {
     return () => {
       cancelled = true;
     };
-  }, [mode]);
+  }, [mode, reloadKey]);
 
   /* Material de ejemplo (demo/local): se carga con import dinámico
      SOLO cuando el modo no es servidor. El módulo
@@ -374,7 +383,6 @@ export function TrainingHub() {
   );
   const demoLabsList = useMemo(() => demoLabs ?? [], [demoLabs]);
   const labs = mode === "server" ? serverLabs : demoLabsList;
-  const selectedLab = labs.find((lab) => lab.id === selectedId) ?? EMPTY_LAB;
   const serverCompletedIds = useMemo(
     () =>
       Object.values(serverProgress)
@@ -400,20 +408,6 @@ export function TrainingHub() {
       ? activityDates.includes(todayMexicoCity())
       : learning.lastCompletedDate === todayKey();
   const editingProfile = profileEditing ?? !profileLevel;
-  /* En el servidor el paso actual lo decide el progreso guardado,
-     no las entradas de esta sesión. */
-  const currentStep =
-    mode === "server"
-      ? (serverProgress[selectedLab.id]?.steps_completed ?? 0)
-      : terminalEntries.filter((entry) => entry.accepted).length;
-  const selectedIsComplete =
-    mode === "server"
-      ? serverProgress[selectedLab.id]?.status === "completado" ||
-        currentStep >= selectedLab.commands.length
-      : currentStep >= selectedLab.commands.length ||
-        learning.completed.includes(selectedLab.id);
-  const completedCount = completedIds.length;
-  const recommendedLevel = profileLevel ?? "Principiante";
   /* Orden bloqueante (solo servidor): la lección N+1 no se abre sin
      completar la N. En demo/local todas están abiertas, como antes. */
   const lockedIds = useMemo(() => {
@@ -431,6 +425,33 @@ export function TrainingHub() {
     return locked;
   }, [mode, labs, completedIds]);
 
+  /* Enlace directo ?leccion=<slug>: Inicio manda aquí al caso en
+     curso o siguiente. Hasta que la persona elija otra tarjeta, la
+     selección efectiva es la pedida si existe y no está bloqueada. */
+  const requestedTarget = requestedLesson
+    ? labs.find(
+        (lab) => lab.slug === requestedLesson || lab.id === requestedLesson,
+      )
+    : undefined;
+  const selectedId =
+    !selectionTouched && requestedTarget && !lockedIds.has(requestedTarget.id)
+      ? requestedTarget.id
+      : selectedIdState;
+  const selectedLab = labs.find((lab) => lab.id === selectedId) ?? EMPTY_LAB;
+  /* En el servidor el paso actual lo decide el progreso guardado,
+     no las entradas de esta sesión. */
+  const currentStep =
+    mode === "server"
+      ? (serverProgress[selectedLab.id]?.steps_completed ?? 0)
+      : terminalEntries.filter((entry) => entry.accepted).length;
+  const selectedIsComplete =
+    mode === "server"
+      ? serverProgress[selectedLab.id]?.status === "completado" ||
+        currentStep >= selectedLab.commands.length
+      : currentStep >= selectedLab.commands.length ||
+        learning.completed.includes(selectedLab.id);
+  const completedCount = completedIds.length;
+  const recommendedLevel = profileLevel ?? "Principiante";
   function persist(next: LearningState) {
     const saved = publishLearningState(next);
     setWriteWarning(
@@ -495,6 +516,7 @@ export function TrainingHub() {
     const lab = labs.find((item) => item.id === id);
     if (!lab) return;
     setSelectedId(id);
+    setSelectionTouched(true);
     setTerminalEntries([]);
     setTerminalInput("");
     setCommandError("");
@@ -583,6 +605,70 @@ export function TrainingHub() {
     return Number(bMatchesGoal) - Number(aMatchesGoal);
   });
 
+  /* Avance por laboratorio: pasos de terminal + tareas del caso.
+     En demo/local solo se conoce completado o no. */
+  function labProgress(lab: Lab): { done: number; total: number } {
+    const lesson =
+      mode === "server"
+        ? serverLessons.find((item) => item.id === lab.id)
+        : undefined;
+    const total = lab.commands.length + (lesson?.tasks.length ?? 0);
+    if (completedIds.includes(lab.id)) return { done: total, total };
+    if (mode !== "server") return { done: 0, total };
+    return {
+      done:
+        (serverProgress[lab.id]?.steps_completed ?? 0) +
+        (taskProgress[lab.id]?.length ?? 0),
+      total,
+    };
+  }
+
+  /* Continuar donde me quedé: en curso más reciente; si no hay, el
+     siguiente desbloqueado sin completar de la ruta. */
+  const continueLab = (() => {
+    const inProgress = labs
+      .filter((lab) => {
+        const { done } = labProgress(lab);
+        return done > 0 && !completedIds.includes(lab.id);
+      })
+      .sort((a, b) => {
+        const ta =
+          serverProgress[a.id]?.last_task_at ??
+          serverProgress[a.id]?.updated_at ??
+          "";
+        const tb =
+          serverProgress[b.id]?.last_task_at ??
+          serverProgress[b.id]?.updated_at ??
+          "";
+        return tb.localeCompare(ta);
+      })[0];
+    return (
+      inProgress ??
+      labs.find(
+        (lab) => !completedIds.includes(lab.id) && !lockedIds.has(lab.id),
+      ) ??
+      null
+    );
+  })();
+  const continueIsResume = continueLab
+    ? labProgress(continueLab).done > 0 &&
+      !completedIds.includes(continueLab.id)
+    : false;
+
+  const topics = useMemo(
+    () =>
+      Array.from(
+        new Set(labs.map((lab) => lab.topic || lab.category).filter(Boolean)),
+      ).sort((a, b) => a.localeCompare(b, "es")),
+    [labs],
+  );
+  const filteredLabs = visibleLabs.filter(
+    (lab) =>
+      (levelFilter === "Todos" || lab.level === levelFilter) &&
+      (topicFilter === "Todos" ||
+        (lab.topic || lab.category) === topicFilter),
+  );
+
   /* Caso modelo (Fase 0): lección con contexto del servidor, o el
      caso de ejemplo en demo. Se pinta con pestañas en vez de la
      terminal clásica. */
@@ -656,6 +742,61 @@ export function TrainingHub() {
           <small>La ruta se adapta a tu experiencia</small>
         </div>
       </section>
+
+      {continueLab && labs.length > 0 ? (
+        <section className="card next-step" aria-label="Continuar en Aprender">
+          <p className="learning-eyebrow">
+            {continueIsResume
+              ? "Continúa donde te quedaste"
+              : "Siguiente paso de tu ruta"}
+          </p>
+          <h2>{continueLab.title}</h2>
+          <p className="next-step-meta">
+            Nivel {continueLab.level} · {continueLab.duration}
+            {continueIsResume
+              ? ` · Paso ${labProgress(continueLab).done} de ${labProgress(continueLab).total}`
+              : ""}
+          </p>
+          {continueIsResume ? (
+            <div
+              className="learning-progress"
+              role="progressbar"
+              aria-valuenow={Math.round(
+                (labProgress(continueLab).done /
+                  Math.max(1, labProgress(continueLab).total)) *
+                  100,
+              )}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Avance del laboratorio en curso"
+            >
+              <span
+                style={{
+                  width: `${Math.round(
+                    (labProgress(continueLab).done /
+                      Math.max(1, labProgress(continueLab).total)) *
+                      100,
+                  )}%`,
+                }}
+              />
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className="btn accent next-step-cta"
+            onClick={() => selectLab(continueLab.id)}
+          >
+            <Icon name="book" size={18} />
+            {continueIsResume ? "Continuar donde me quedé" : "Empezar ahora"}
+          </button>
+        </section>
+      ) : labs.length > 0 && completedCount === labs.length ? (
+        <section className="card next-step" aria-label="Ruta completada">
+          <p className="learning-eyebrow">Tu ruta</p>
+          <h2>Completaste todo lo publicado</h2>
+          <p className="next-step-meta">Nuevos casos por nivel van en camino.</p>
+        </section>
+      ) : null}
 
       {mode === "server" && badges.length > 0 ? (
         <section className="card case-badges" aria-label="Insignias de estudio">
@@ -754,9 +895,18 @@ export function TrainingHub() {
             <Link href={loginHref("/aprender")}>Iniciar sesión</Link>
           </p>
         ) : serverError || commandError ? (
-          <p className="notice" role="status">
-            {serverError || commandError}
-          </p>
+          <div className="notice" role="status">
+            <p>{serverError || commandError}</p>
+            {serverError ? (
+              <button
+                type="button"
+                className="btn ghost small"
+                onClick={() => setReloadKey((key) => key + 1)}
+              >
+                Reintentar
+              </button>
+            ) : null}
+          </div>
         ) : null
       ) : mode === "demo" ? (
         <p className="notice" role="status">
@@ -798,13 +948,95 @@ export function TrainingHub() {
               ? "Demostración: los laboratorios son de ejemplo y el avance solo vive en esta página; nada se guarda."
               : "Cada laboratorio exige completar una secuencia de comandos en la terminal integrada. Esto evita marcar una casilla sin hacer la práctica; en este modo local no sustituye la validación en servidor."}
         </p>
+        {labs.length > 0 ? (
+          <div className="learning-route" aria-label="Ruta de aprendizaje por nivel">
+            {LEVELS.map((level) => {
+              const inLevel = labs.filter((lab) => lab.level === level);
+              const doneInLevel = inLevel.filter((lab) =>
+                completedIds.includes(lab.id),
+              ).length;
+              const percent = inLevel.length
+                ? Math.round((doneInLevel / inLevel.length) * 100)
+                : 0;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  className={`learning-route-level${levelFilter === level ? " active" : ""}`}
+                  onClick={() =>
+                    setLevelFilter(levelFilter === level ? "Todos" : level)
+                  }
+                  aria-pressed={levelFilter === level}
+                >
+                  <span className="learning-route-name">{level}</span>
+                  <span className="learning-route-count">
+                    {inLevel.length
+                      ? `${doneInLevel}/${inLevel.length} completados`
+                      : "Casos en camino"}
+                  </span>
+                  <span className="learning-progress" aria-hidden="true">
+                    <span style={{ width: `${percent}%` }} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        {labs.length > 0 ? (
+          <div className="learning-filters">
+            <div className="case-chips" role="group" aria-label="Filtrar por nivel">
+              {(["Todos", ...LEVELS] as const).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  className={`chip-btn${levelFilter === level ? " active" : ""}`}
+                  onClick={() => setLevelFilter(level)}
+                  aria-pressed={levelFilter === level}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
+            <div className="case-chips" role="group" aria-label="Filtrar por tema">
+              {["Todos", ...topics].map((topic) => (
+                <button
+                  key={topic}
+                  type="button"
+                  className={`chip-btn${topicFilter === topic ? " active" : ""}`}
+                  onClick={() => setTopicFilter(topic)}
+                  aria-pressed={topicFilter === topic}
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {mode === "server" && serverLoading ? (
           <p className="notice" role="status">
             Cargando cursos del servidor…
           </p>
+        ) : labs.length === 0 ? (
+          <div className="notice" role="status">
+            <p>Todavía no hay laboratorios publicados en tu ruta.</p>
+          </div>
+        ) : filteredLabs.length === 0 ? (
+          <div className="notice" role="status">
+            <p>Ningún laboratorio coincide con esos filtros.</p>
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => {
+                setLevelFilter("Todos");
+                setTopicFilter("Todos");
+              }}
+            >
+              Quitar filtros
+            </button>
+          </div>
         ) : (
         <div className="learning-lab-grid">
-          {visibleLabs.map((lab) => {
+          {filteredLabs.map((lab) => {
             const done = completedIds.includes(lab.id);
             const locked = lockedIds.has(lab.id);
             return (
@@ -824,6 +1056,33 @@ export function TrainingHub() {
                 </div>
                 <h3>{lab.title}</h3>
                 <p>{lab.objective}</p>
+                {(() => {
+                  const { done: doneUnits, total: totalUnits } =
+                    labProgress(lab);
+                  if (totalUnits === 0) return null;
+                  const percent = Math.round((doneUnits / totalUnits) * 100);
+                  return (
+                    <div className="learning-card-progress">
+                      <span>
+                        {done
+                          ? "Completado"
+                          : doneUnits > 0
+                            ? `En curso · paso ${doneUnits} de ${totalUnits}`
+                            : "Sin empezar"}
+                      </span>
+                      <span
+                        className="learning-progress"
+                        role="progressbar"
+                        aria-valuenow={percent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`Avance ${percent} por ciento`}
+                      >
+                        <span style={{ width: `${percent}%` }} />
+                      </span>
+                    </div>
+                  );
+                })()}
                 <div className="learning-lab-footer">
                   <small>{lab.duration}</small>
                   <button
@@ -837,9 +1096,11 @@ export function TrainingHub() {
                       ? "Bloqueado"
                       : done
                         ? "Ver informe"
-                        : selectedId === lab.id
-                          ? "En curso"
-                          : "Abrir laboratorio"}
+                        : labProgress(lab).done > 0
+                          ? "Continuar"
+                          : selectedId === lab.id
+                            ? "Abierto abajo"
+                            : "Abrir laboratorio"}
                   </button>
                 </div>
                 {done ? <span className="learning-done">Completado</span> : null}

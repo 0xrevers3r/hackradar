@@ -52,6 +52,7 @@ type LearningState = {
    y solo se cargan con import dinámico (ver `demoLabs` abajo). */
 const DEMO_LAB_IDS = [
   "caso-heartbleed",
+  "caso-shellshock",
   "linux-basics",
   "git-review",
   "log4shell-review",
@@ -361,7 +362,7 @@ export function TrainingHub() {
       .then((m) => {
         if (alive) {
           setDemoLabs(m.LABS);
-          setDemoCase(m.DEMO_CASE);
+          setDemoCase(m.DEMO_CASES);
         }
       })
       .catch(() => {
@@ -676,7 +677,9 @@ export function TrainingHub() {
     mode === "server"
       ? serverLessons.find((lesson) => lesson.id === selectedId)
       : undefined;
-  const demoCaseData = demoCase as {
+  const demoCases = demoCase as Record<string, {
+    slug: string; topic: string; badge_slug: string;
+    duration_minutes: number; order_index: number;
     context: string; scenario: string; requirements: string;
     evidence: { name: string; body: string }[];
     sources: { name: string; url: string }[];
@@ -686,24 +689,25 @@ export function TrainingHub() {
     taskAnswers: Record<string, string>;
     taskHints: Record<string, string[]>;
     closure: { explanation: string; mitigation: string; sources: { name: string; url: string }[]; badge_slug: string };
-  } | null;
+  }> | null;
+  const demoCaseData = demoCases?.[selectedId] ?? null;
   const caseLesson: TrainingLesson | null =
     selectedServerLesson && selectedServerLesson.context
       ? selectedServerLesson
-      : mode !== "server" && selectedId === "caso-heartbleed" && demoCaseData
+      : mode !== "server" && demoCaseData
         ? {
-            id: "caso-heartbleed", course_id: "demo", slug: "caso-heartbleed",
+            id: demoCaseData.slug, course_id: "demo", slug: demoCaseData.slug,
             title: selectedLab.title, category: selectedLab.category,
             objective: selectedLab.objective, level: "principiante",
-            duration_minutes: 15, order_index: 0,
+            duration_minutes: demoCaseData.duration_minutes, order_index: demoCaseData.order_index,
             total_steps: demoCaseData.commands.length,
             hints: demoCaseData.commands.map((c) => c.hints[0]),
             cve_report: null, context: demoCaseData.context,
             scenario: demoCaseData.scenario,
-            requirements: demoCaseData.requirements, topic: "Criptografía",
+            requirements: demoCaseData.requirements, topic: demoCaseData.topic,
             evidence: demoCaseData.evidence, sources: demoCaseData.sources,
             suggested_commands: demoCaseData.suggested,
-            badge_slug: "caso-heartbleed", tasks: demoCaseData.tasks,
+            badge_slug: demoCaseData.badge_slug, tasks: demoCaseData.tasks,
             course_slug: "casos-cve-reales", course_order: -1,
           }
         : null;

@@ -47,6 +47,7 @@ export type Lab = {
  *  el progreso guardado sin cargar este módulo. */
 export const DEMO_LAB_IDS = [
   "caso-heartbleed",
+  "caso-shellshock",
   "linux-basics",
   "git-review",
   "log4shell-review",
@@ -58,6 +59,7 @@ export const DEMO_LAB_IDS = [
 /* Caso modelo Heartbleed en demo: mismo contenido público que siembra
    la migración 028; respuestas solo para validación local de la demo. */
 export const DEMO_CASE = {
+  slug: "caso-heartbleed", topic: "Criptografía", badge_slug: "caso-heartbleed", duration_minutes: 15, order_index: 0,
   context:
     "El 7 de abril de 2014 OpenSSL publicó su aviso de seguridad por CVE-2014-0160, conocido como Heartbleed. Una comprobación de límites faltante en la extensión heartbeat de TLS permitía revelar hasta 64k de memoria a un cliente o servidor conectado. Afectó a OpenSSL 1.0.1 hasta 1.0.1f y a las betas 1.0.2; las ramas 0.9.8 y 1.0.0 no estaban afectadas. NVD lo califica con CVSS 7.5 (severidad alta). La corrección llegó en OpenSSL 1.0.1g el mismo día.",
   scenario:
@@ -109,6 +111,67 @@ export const DEMO_CASE = {
   },
 };
 
+/* Caso Shellshock en demo: mismo contenido público que siembra la
+   migración 029; sin ninguna cadena de ataque en la evidencia. */
+export const DEMO_CASE_SHELLSHOCK = {
+  slug: "caso-shellshock", topic: "Shell y sistemas", badge_slug: "caso-shellshock", duration_minutes: 15, order_index: 1,
+  context:
+    "En septiembre de 2014 se hizo pública CVE-2014-6271, conocida como Shellshock. GNU Bash hasta la versión 4.3 procesaba texto extra después de definiciones de función guardadas en variables de entorno, así que un entorno preparado podía terminar ejecutando código; NVD lo califica con CVSS 9.8, severidad crítica. La alerta TA14-268A de CISA/US-CERT ubicó el rango afectado en Bash 1.14 a 4.3. La primera corrección fue incompleta y el problema restante recibió su propio CVE, CVE-2014-7169.",
+  scenario:
+    "Eres la persona de guardia de un laboratorio ficticio. El inventario dice que un servidor web de ejemplo corre Bash 4.3 sin los parches de seguridad de septiembre de 2014. Todos los archivos de la pestaña Evidencia son material de práctica: no contienen ninguna cadena de ataque.",
+  requirements: "Haber completado el caso Heartbleed. Saber leer un archivo con cat y buscar texto con grep.",
+  evidence: [
+    { name: "evidencia/inventario.txt", body: "servidor: laboratorio ficticio de práctica\nservicio: web con scripts CGI de ejemplo\nbash: 4.3 sin los parches de seguridad de septiembre de 2014\nnota: inventario inventado para este caso" },
+    { name: "evidencia/aviso.txt", body: "resumen de práctica del aviso oficial\nCVE-2014-6271, septiembre de 2014\nBash procesaba texto extra despues de definiciones de funcion en variables de entorno\nversiones afectadas: GNU Bash 1.14 a 4.3\nseveridad NVD: CVSS 9.8 (critica)\nla primera correccion fue incompleta: CVE-2014-7169" },
+    { name: "evidencia/registro.txt", body: "registro ficticio de práctica\n10:04 peticion de ejemplo a un script CGI (contenido omitido)\n10:04 el script lanzo un proceso hijo inesperado\nnota: sintoma inventado; no hay cadenas de ataque en este archivo" },
+    { name: "evidencia/plan.txt", body: "borrador ficticio: aplicar solo el primer parche de septiembre de 2014 y dar el caso por cerrado" },
+  ],
+  sources: [
+    { name: "NVD — CVE-2014-6271", url: "https://nvd.nist.gov/vuln/detail/CVE-2014-6271" },
+    { name: "CISA/US-CERT — alerta TA14-268A sobre Shellshock", url: "https://www.cisa.gov/news-events/alerts/2014/09/24/bourne-again-shell-bash-remote-code-execution-vulnerability" },
+  ],
+  suggested: ["cat evidencia/<archivo>", "grep -n <palabra> evidencia/<archivo>"],
+  commands: [
+    { command: "cat evidencia/inventario.txt", output: "servidor: laboratorio ficticio de práctica\nservicio: web con scripts CGI de ejemplo\nbash: 4.3 sin los parches de seguridad de septiembre de 2014\nnota: inventario inventado para este caso", hints: ["Lee el archivo de inventario dentro de la carpeta evidencia.", "El comando es cat seguido de la ruta del archivo de inventario."] },
+    { command: "grep -n entorno evidencia/aviso.txt", output: "3: Bash procesaba texto extra despues de definiciones de funcion en variables de entorno", hints: ["Busca la palabra entorno en el aviso, con numero de linea.", "Usa grep -n con la palabra entorno y el archivo del aviso."] },
+    { command: "cat evidencia/plan.txt", output: "borrador ficticio: aplicar solo el primer parche de septiembre de 2014 y dar el caso por cerrado", hints: ["Lee el borrador del plan dentro de evidencia.", "El comando es cat seguido de la ruta del plan."] },
+  ],
+  tasks: [
+    { id: "version-afectada", type: "opcion" as const, title: "Versión afectada", prompt: "Según el inventario ficticio y el aviso oficial, ¿el servidor de ejemplo está afectado?", options: [
+      { id: "a", label: "No: Bash 4.3 ya es la versión corregida" },
+      { id: "b", label: "Sí: Bash 4.3 sin parches está dentro del rango afectado 1.14 a 4.3" },
+      { id: "c", label: "Solo estaría afectado si usara OpenSSL" }] },
+    { id: "severidad", type: "opcion" as const, title: "Severidad", prompt: "¿Qué severidad le da NVD a CVE-2014-6271?", options: [
+      { id: "a", label: "CVSS 7.5, severidad alta" },
+      { id: "b", label: "CVSS 9.8, severidad crítica" },
+      { id: "c", label: "Sin calificación" }] },
+    { id: "mitigacion", type: "opcion" as const, title: "Mitigación completa", prompt: "El borrador del plan propone aplicar solo el primer parche. ¿Cuál es la decisión correcta?", options: [
+      { id: "a", label: "Correcto: con el primer parche el caso queda cerrado" },
+      { id: "b", label: "Incorrecto: la primera corrección fue incompleta (CVE-2014-7169); hay que actualizar Bash con el paquete corregido completo de la distribución" },
+      { id: "c", label: "Mejor apagar los scripts CGI para siempre y no parchear Bash" }] },
+  ],
+  taskAnswers: { "version-afectada": "b", severidad: "b", mitigacion: "b" } as Record<string, string>,
+  taskHints: {
+    "version-afectada": ["Compara la versión del inventario con el rango afectado del aviso."],
+    severidad: ["La severidad está en el resumen del aviso de la evidencia."],
+    mitigacion: ["El aviso de la evidencia menciona un segundo CVE después de la primera corrección."],
+  } as Record<string, string[]>,
+  closure: {
+    explanation: "Shellshock no era un fallo de una aplicación web: era el propio Bash ejecutando texto que debía tratar como dato al leer variables de entorno. La primera corrección quedó incompleta, así que el caso solo se cierra con la serie completa de parches del proveedor.",
+    mitigation: "Actualizar Bash con el paquete corregido completo de la distribución, reiniciar los servicios que lo usan y buscar en registros procesos hijo inesperados de scripts CGI.",
+    sources: [
+      { name: "NVD — CVE-2014-6271", url: "https://nvd.nist.gov/vuln/detail/CVE-2014-6271" },
+      { name: "CISA/US-CERT — alerta TA14-268A sobre Shellshock", url: "https://www.cisa.gov/news-events/alerts/2014/09/24/bourne-again-shell-bash-remote-code-execution-vulnerability" },
+    ],
+    badge_slug: "caso-shellshock",
+  },
+};
+
+export const DEMO_CASES: Record<string, typeof DEMO_CASE> = {
+  "caso-heartbleed": DEMO_CASE,
+  "caso-shellshock": DEMO_CASE_SHELLSHOCK,
+};
+
 export const LABS: Lab[] = [
   {
     id: "caso-heartbleed",
@@ -119,6 +182,16 @@ export const LABS: Lab[] = [
     objective: "Lee el aviso oficial de Heartbleed, identifica la versión afectada en la evidencia y elige la mitigación correcta.",
     commands: DEMO_CASE.commands.map((c) => ({ command: c.command, output: c.output })),
     hints: DEMO_CASE.commands.map((c) => c.hints[0]),
+  },
+  {
+    id: "caso-shellshock",
+    title: "Shellshock: cuando el primer parche no basta",
+    category: "CVE · Shell",
+    level: "Principiante",
+    duration: "15 min",
+    objective: "Lee el aviso de Shellshock, confirma si el servidor ficticio está afectado y decide la mitigación completa.",
+    commands: DEMO_CASE_SHELLSHOCK.commands.map((c) => ({ command: c.command, output: c.output })),
+    hints: DEMO_CASE_SHELLSHOCK.commands.map((c) => c.hints[0]),
   },
   {
     id: "linux-basics",

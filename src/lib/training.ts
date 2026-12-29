@@ -150,6 +150,8 @@ export interface TrainingProgressRow {
   steps_completed: number;
   status: string;
   completed_at: string | null;
+  updated_at?: string | null;
+  last_task_at?: string | null;
 }
 
 export interface TrainingProfileRow {
@@ -298,7 +300,7 @@ export async function loadTrainingProgress(
 ): Promise<Record<string, TrainingProgressRow>> {
   const { data, error } = await supabase
     .from("training_progress")
-    .select("lesson_id,steps_completed,status,completed_at")
+    .select("lesson_id,steps_completed,status,completed_at,updated_at,last_task_at")
     .eq("user_id", userId);
   if (error) {
     throw new Error("No se pudo cargar tu progreso.");

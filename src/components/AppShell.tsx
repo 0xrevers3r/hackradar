@@ -3,7 +3,7 @@
    y se aplica con data-theme en <html>; el script del layout lo lee
    antes de pintar para no parpadear. La insignia DEMO solo aparece
    con ?demo=1 (ver src/lib/demo-mode.tsx).
-   Barra inferior móvil (Fase 1): Inicio · Reels · + (crear) ·
+   Barra inferior móvil: Inicio · Aprender · + (crear) ·
    Mensajes · Perfil. El "+" abre la hoja de crear; "Más" ya no es
    una página: es un botón de la cabecera móvil que abre la hoja con
    el resto de secciones, agrupadas igual que el sidebar de PC.
@@ -157,7 +157,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       aria-current={isActive(s.href) ? "page" : undefined}
     >
       <Icon name={s.icon} size={21} />
-      {s.name}
+      {s.id === "perfil" ? "Perfil" : s.name}
     </Link>
   );
 

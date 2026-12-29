@@ -33,6 +33,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/components/localProfile";
 import { useSessionUser } from "@/components/useSessionUser";
+import { NextLearningStep } from "@/components/NextLearningStep";
 
 const POST_CATEGORIES = [
   "General",
@@ -1572,6 +1573,8 @@ export function HomeContent({ demo }: { demo: DemoData | null }) {
               </div>
             </Card>
           )}
+
+          <NextLearningStep />
 
           {demo ? <StoriesRail demo={demo} /> : null}
           {demo ? <ReelsStrip demo={demo} /> : null}

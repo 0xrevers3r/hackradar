@@ -33,6 +33,8 @@ export type Lab = {
   category: string;
   level: "Principiante" | "Intermedio" | "Avanzado" | "Experto";
   courseId?: string;
+  topic?: string;
+  slug?: string;
   duration: string;
   objective: string;
   commands: LabCommand[];

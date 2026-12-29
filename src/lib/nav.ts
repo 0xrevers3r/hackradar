@@ -58,12 +58,12 @@ export function sectionById(id: string): NavSection | undefined {
   return SECTIONS.find((s) => s.id === id);
 }
 
-/* Barra inferior móvil (Fase 1): Inicio · Reels · + (crear) ·
+/* Barra inferior móvil (Fase 1 front): Inicio · Aprender · + (crear) ·
    Mensajes · Perfil. El "+" no es una sección: es un botón que abre
    la hoja de crear. "Más" ya no es una página (/mas): es una hoja
    (bottom sheet) con el resto de secciones agrupadas igual que el
    sidebar de PC; MORE_PAGE_IDS excluye lo que ya está en la barra. */
-export const BOTTOM_NAV_IDS = ["inicio", "reels", "mensajes", "perfil"];
+export const BOTTOM_NAV_IDS = ["inicio", "aprender", "mensajes", "perfil"];
 
 export const MORE_PAGE_IDS = SECTIONS.map((s) => s.id).filter(
   (id) => !BOTTOM_NAV_IDS.includes(id),

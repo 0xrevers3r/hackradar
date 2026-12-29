@@ -2445,3 +2445,67 @@ h3 {
     width: 100%;
   }
 }
+
+/* Caso de Aprender (Fase 0): pestañas en teléfono, columnas en PC. */
+.case-lesson { display: grid; gap: 0.8rem; }
+.case-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
+.case-tab {
+  min-height: 2.75rem; padding: 0.55rem 0.25rem; border: 1px solid var(--border);
+  border-radius: var(--radius-s); background: var(--surface); color: var(--muted);
+  font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; overflow: hidden;
+}
+.case-tab.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+.case-layout { display: grid; gap: 0.8rem; min-width: 0; }
+.case-col { display: grid; gap: 0.8rem; align-content: start; min-width: 0; }
+.case-panel { display: none; min-width: 0; }
+.case-panel.active { display: grid; gap: 0.55rem; align-content: start; }
+.case-panel h3 { margin: 0.35rem 0 0; font-size: 0.95rem; }
+.case-panel p { margin: 0; color: var(--muted); line-height: 1.55; font-size: 0.92rem; }
+.case-practice-mark {
+  display: flex; align-items: center; gap: 0.45rem; padding: 0.6rem 0.7rem;
+  border: 1px dashed var(--border-2, var(--border)); border-radius: var(--radius-s);
+  font-weight: 600;
+}
+.case-evidence-file { min-width: 0; }
+.case-evidence-file pre {
+  margin: 0.3rem 0 0; padding: 0.7rem; overflow-x: auto;
+  border: 1px solid var(--border); border-radius: var(--radius-s);
+  background: var(--surface-2); font-size: 0.82rem; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.case-terminal-form { position: sticky; bottom: 0; }
+.case-terminal-form input { min-height: 2.75rem; font-size: 1rem; }
+.case-touch { min-height: 2.75rem; }
+.case-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.case-chip {
+  min-height: 2.75rem; padding: 0.55rem 0.8rem; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface-2); color: var(--text);
+  font-size: 0.85rem; cursor: pointer;
+}
+.case-hints { display: grid; gap: 0.45rem; justify-items: start; }
+.case-hint-text { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.case-task { display: grid; gap: 0.6rem; margin: 0; padding: 0.85rem;
+  border: 1px solid var(--border); border-radius: var(--radius-s); min-width: 0; }
+.case-task legend { padding: 0 0.35rem; font-weight: 700; }
+.case-options { display: grid; gap: 0.45rem; }
+.case-option {
+  display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem;
+  padding: 0.55rem 0.7rem; border: 1px solid var(--border);
+  border-radius: var(--radius-s); cursor: pointer; font-size: 0.92rem;
+}
+.case-option input { width: 1.35rem; height: 1.35rem; flex: none; }
+.case-badges { display: grid; gap: 0.5rem; }
+.case-badge-row { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.case-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem;
+  padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--muted); font-size: 0.86rem;
+}
+.case-badge.earned { color: var(--text); border-color: var(--text); font-weight: 600; }
+.case-closure { display: grid; gap: 0.55rem; }
+.case-closure p { margin: 0; color: var(--muted); line-height: 1.55; }
+@media (min-width: 1024px) {
+  .case-tabs { display: none; }
+  .case-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+  .case-panel { display: grid; gap: 0.55rem; align-content: start; }
+}

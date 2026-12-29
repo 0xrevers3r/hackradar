@@ -18,18 +18,23 @@ import {
   getTrainingClient,
   levelDbToLabel,
   loadTrainingActivityDates,
+  loadTrainingBadges,
+  loadTrainingTaskProgress,
   loadTrainingLessons,
   loadTrainingProfile,
   loadTrainingProgress,
   saveTrainingProfile,
   submitTrainingCommand,
   todayMexicoCity,
+  type TrainingBadge,
   type TrainingLesson,
   type TrainingProgressRow,
 } from "@/lib/training";
 import type { Lab } from "@/lib/training-demo";
+import { CaseLesson } from "@/components/training/CaseLesson";
+import { Icon } from "@/components/Icon";
 
-type Level = "Principiante" | "Intermedio" | "Avanzado";
+type Level = "Principiante" | "Intermedio" | "Avanzado" | "Experto";
 /* Los ids de objetivo son los mismos en la UI y en `training_profiles`. */
 type Goal = "linux" | "web" | "forense" | "certificaciones";
 type LearningState = {
@@ -45,6 +50,7 @@ type LearningState = {
    de demo. Los comandos esperados viven en `src/lib/training-demo.ts`
    y solo se cargan con import dinámico (ver `demoLabs` abajo). */
 const DEMO_LAB_IDS = [
+  "caso-heartbleed",
   "linux-basics",
   "git-review",
   "log4shell-review",
@@ -71,7 +77,7 @@ type TerminalEntry = {
 
 const STORAGE_KEY = "hackradar-learning-v1";
 const STORAGE_UNAVAILABLE = "__hackradar_storage_unavailable__";
-const LEVELS: Level[] = ["Principiante", "Intermedio", "Avanzado"];
+const LEVELS: Level[] = ["Principiante", "Intermedio", "Avanzado", "Experto"];
 const GOALS: { id: Goal; label: string }[] = [
   { id: "linux", label: "Linux y terminal" },
   { id: "web", label: "Seguridad web y CTF" },
@@ -115,6 +121,7 @@ function lessonToLab(lesson: TrainingLesson): Lab {
     })),
     hints: lesson.hints,
     report: lesson.cve_report ?? undefined,
+    courseId: lesson.course_id,
   };
 }
 
@@ -250,6 +257,9 @@ export function TrainingHub() {
     goals: Goal[];
   } | null>(null);
   const [activityDates, setActivityDates] = useState<string[]>([]);
+  const [taskProgress, setTaskProgress] = useState<Record<string, string[]>>({});
+  const [badges, setBadges] = useState<TrainingBadge[]>([]);
+  const [demoCase, setDemoCase] = useState<unknown>(null);
   const [commandError, setCommandError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -273,12 +283,17 @@ export function TrainingHub() {
           return;
         }
         setServerUserId(user.id);
-        const [lessons, progress, profile, dates] = await Promise.all([
-          loadTrainingLessons(supabase),
-          loadTrainingProgress(supabase, user.id),
-          loadTrainingProfile(supabase, user.id),
-          loadTrainingActivityDates(supabase, user.id),
-        ]);
+        const [lessons, progress, profile, dates, tasks, userBadges] =
+          await Promise.all([
+            loadTrainingLessons(supabase),
+            loadTrainingProgress(supabase, user.id),
+            loadTrainingProfile(supabase, user.id),
+            loadTrainingActivityDates(supabase, user.id),
+            loadTrainingTaskProgress(supabase, user.id),
+            loadTrainingBadges(supabase, user.id),
+          ]);
+        setTaskProgress(tasks);
+        setBadges(userBadges);
         if (cancelled) return;
         setServerLessons(lessons);
         setServerProgress(progress);
@@ -335,7 +350,10 @@ export function TrainingHub() {
     let alive = true;
     void import("@/lib/training-demo")
       .then((m) => {
-        if (alive) setDemoLabs(m.LABS);
+        if (alive) {
+          setDemoLabs(m.LABS);
+          setDemoCase(m.DEMO_CASE);
+        }
       })
       .catch(() => {
         if (alive) setDemoLabs([]);
@@ -402,7 +420,13 @@ export function TrainingHub() {
     if (mode !== "server") return new Set<string>();
     const locked = new Set<string>();
     for (let i = 1; i < labs.length; i++) {
-      if (!completedIds.includes(labs[i - 1].id)) locked.add(labs[i].id);
+      if (
+        labs[i].courseId &&
+        labs[i].courseId === labs[i - 1].courseId &&
+        !completedIds.includes(labs[i - 1].id)
+      ) {
+        locked.add(labs[i].id);
+      }
     }
     return locked;
   }, [mode, labs, completedIds]);
@@ -553,11 +577,51 @@ export function TrainingHub() {
     }
   }
 
-  const visibleLabs = [...labs].sort((a, b) => {
+  const visibleLabs = mode === "server" ? labs : [...labs].sort((a, b) => {
     const aMatchesGoal = profileGoals.includes(GOAL_BY_CATEGORY[a.category]);
     const bMatchesGoal = profileGoals.includes(GOAL_BY_CATEGORY[b.category]);
     return Number(bMatchesGoal) - Number(aMatchesGoal);
   });
+
+  /* Caso modelo (Fase 0): lección con contexto del servidor, o el
+     caso de ejemplo en demo. Se pinta con pestañas en vez de la
+     terminal clásica. */
+  const selectedServerLesson =
+    mode === "server"
+      ? serverLessons.find((lesson) => lesson.id === selectedId)
+      : undefined;
+  const demoCaseData = demoCase as {
+    context: string; scenario: string; requirements: string;
+    evidence: { name: string; body: string }[];
+    sources: { name: string; url: string }[];
+    suggested: string[];
+    commands: { command: string; output: string; hints: string[] }[];
+    tasks: TrainingLesson["tasks"];
+    taskAnswers: Record<string, string>;
+    taskHints: Record<string, string[]>;
+    closure: { explanation: string; mitigation: string; sources: { name: string; url: string }[]; badge_slug: string };
+  } | null;
+  const caseLesson: TrainingLesson | null =
+    selectedServerLesson && selectedServerLesson.context
+      ? selectedServerLesson
+      : mode !== "server" && selectedId === "caso-heartbleed" && demoCaseData
+        ? {
+            id: "caso-heartbleed", course_id: "demo", slug: "caso-heartbleed",
+            title: selectedLab.title, category: selectedLab.category,
+            objective: selectedLab.objective, level: "principiante",
+            duration_minutes: 15, order_index: 0,
+            total_steps: demoCaseData.commands.length,
+            hints: demoCaseData.commands.map((c) => c.hints[0]),
+            cve_report: null, context: demoCaseData.context,
+            scenario: demoCaseData.scenario,
+            requirements: demoCaseData.requirements, topic: "Criptografía",
+            evidence: demoCaseData.evidence, sources: demoCaseData.sources,
+            suggested_commands: demoCaseData.suggested,
+            badge_slug: "caso-heartbleed", tasks: demoCaseData.tasks,
+            course_slug: "casos-cve-reales", course_order: -1,
+          }
+        : null;
+
 
   return (
     <div className="learning-hub">
@@ -592,6 +656,25 @@ export function TrainingHub() {
           <small>La ruta se adapta a tu experiencia</small>
         </div>
       </section>
+
+      {mode === "server" && badges.length > 0 ? (
+        <section className="card case-badges" aria-label="Insignias de estudio">
+          <p className="learning-eyebrow">Insignias de estudio</p>
+          <div className="case-badge-row">
+            {badges.map((badge) => (
+              <span
+                key={badge.slug}
+                className={`case-badge${badge.awarded_at ? " earned" : ""}`}
+                title={badge.description}
+              >
+                <Icon name={badge.icon === "shield" ? "shield" : "award"} size={16} />
+                {badge.name}
+                {badge.awarded_at ? "" : " · pendiente"}
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {mode === "server" && serverUserId === null && !serverLoading ? null : (
       <section className="card learning-profile">
@@ -770,7 +853,86 @@ export function TrainingHub() {
         )}
       </section>
 
-      {labs.length > 0 ? (
+      {caseLesson ? (
+        <CaseLesson
+          key={`${mode}-${caseLesson.id}`}
+          lesson={caseLesson}
+          mode={mode === "server" ? "server" : "demo"}
+          initialSteps={
+            mode === "server"
+              ? (serverProgress[caseLesson.id]?.steps_completed ?? 0)
+              : 0
+          }
+          initialTasksDone={
+            mode === "server" ? (taskProgress[caseLesson.id] ?? []) : []
+          }
+          initialCompleted={completedIds.includes(caseLesson.id)}
+          demo={
+            mode !== "server" && demoCaseData
+              ? {
+                  commands: demoCaseData.commands,
+                  taskAnswers: demoCaseData.taskAnswers,
+                  taskHints: demoCaseData.taskHints,
+                  closure: demoCaseData.closure,
+                }
+              : undefined
+          }
+          onProgress={(steps, completed) => {
+            if (mode !== "server") {
+              if (completed) completeLab(caseLesson.id);
+              return;
+            }
+            setServerProgress((prev) => ({
+              ...prev,
+              [caseLesson.id]: {
+                lesson_id: caseLesson.id,
+                steps_completed: steps,
+                status: completed ? "completado" : "en_progreso",
+                completed_at: completed
+                  ? new Date().toISOString()
+                  : (prev[caseLesson.id]?.completed_at ?? null),
+              },
+            }));
+            if (completed) {
+              const today = todayMexicoCity();
+              setActivityDates((prev) =>
+                prev.includes(today) ? prev : [today, ...prev],
+              );
+              if (serverUserId) {
+                void loadTrainingBadges(getTrainingClient(), serverUserId).then(
+                  setBadges,
+                );
+              }
+            }
+          }}
+          onTaskDone={(taskId, completed) => {
+            if (mode !== "server") {
+              if (completed) completeLab(caseLesson.id);
+              return;
+            }
+            setTaskProgress((prev) => ({
+              ...prev,
+              [caseLesson.id]: [...(prev[caseLesson.id] ?? []), taskId],
+            }));
+            if (completed) {
+              setServerProgress((prev) => ({
+                ...prev,
+                [caseLesson.id]: {
+                  lesson_id: caseLesson.id,
+                  steps_completed: prev[caseLesson.id]?.steps_completed ?? caseLesson.total_steps,
+                  status: "completado",
+                  completed_at: new Date().toISOString(),
+                },
+              }));
+              if (serverUserId) {
+                void loadTrainingBadges(getTrainingClient(), serverUserId).then(
+                  setBadges,
+                );
+              }
+            }
+          }}
+        />
+      ) : labs.length > 0 ? (
       <section id="lab-terminal" className="card learning-terminal-card">
         <div className="learning-section-heading">
           <div>

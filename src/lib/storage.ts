@@ -97,3 +97,49 @@ export async function uploadToStorage(
   } = supabase.storage.from(bucket).getPublicUrl(data.path);
   return publicUrl;
 }
+
+/**
+ * Borra el objeto de Storage detrás de una URL pública de este
+ * proyecto (`.../storage/v1/object/public/<bucket>/<ruta>`).
+ * Se llama al borrar/moderar contenido y al reemplazar avatar o
+ * banner, para que lo borrado no siga accesible por URL (A6).
+ * Nunca lanza: si la URL no es de Storage o el borrado falla, el
+ * contenido ya se borró de la base y no se debe tumbar la acción.
+ * La política de 027 permite borrar lo propio y, con el panel
+ * desbloqueado, lo ajeno al moderar.
+ */
+export function parseStoragePublicUrl(
+  url: string | null | undefined,
+): { bucket: string; path: string } | null {
+  if (!url) return null;
+  const marker = "/storage/v1/object/public/";
+  const idx = url.indexOf(marker);
+  if (idx < 0) return null;
+  const rest = url.slice(idx + marker.length).split("?")[0];
+  const slash = rest.indexOf("/");
+  if (slash <= 0) return null;
+  const bucket = rest.slice(0, slash);
+  if (!(Object.values(STORAGE_BUCKETS) as string[]).includes(bucket)) {
+    return null;
+  }
+  let path: string;
+  try {
+    path = decodeURIComponent(rest.slice(slash + 1));
+  } catch {
+    return null;
+  }
+  if (!path || path.includes("..")) return null;
+  return { bucket, path };
+}
+
+export async function removeFromStorageUrl(
+  url: string | null | undefined,
+): Promise<void> {
+  const parsed = parseStoragePublicUrl(url);
+  if (!parsed) return;
+  try {
+    await createClient().storage.from(parsed.bucket).remove([parsed.path]);
+  } catch {
+    /* El objeto queda huérfano; lo recoge la limpieza programada. */
+  }
+}

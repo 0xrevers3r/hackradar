@@ -11,6 +11,7 @@ describe("borrado de cuenta sin clave de servicio", () => {
        usuario borra cero filas sin error en estas tablas: deben
        nacer pendientes, no darse por borradas. */
     expect(initialPendingTables(false)).toEqual([
+      "profiles",
       "ctf_solves",
       "training_progress",
       "training_attempts",

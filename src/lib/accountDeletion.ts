@@ -7,6 +7,9 @@
    de RLS) o el administrador desde el panel pueden limpiarlas. */
 
 export const SERVICE_ONLY_DELETE_TABLES = [
+  /* 027 quitó profiles_delete_own (auto-desbaneo A1): sin
+     service_role la fila de perfil tampoco se puede borrar. */
+  "profiles",
   "ctf_solves",
   "training_progress",
   "training_attempts",

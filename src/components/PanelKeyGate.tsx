@@ -609,8 +609,8 @@ export function PanelKeyGate({ children }: { children: ReactNode }) {
           </h3>
           <p style={{ color: "var(--ink2)", fontSize: ".92rem" }}>
             {gate.message} Puede ser un fallo de conexión. Reintenta; si sigue
-            fallando, puedes continuar con aviso para no quedarte fuera de tu
-            propio panel. Tu clave de 15 dígitos se pedirá igual.
+            fallando, sin comprobar el segundo factor no se puede entrar
+            al panel (el servidor también lo exige desde la 027).
           </p>
           <div className="form-actions">
             <Button
@@ -622,13 +622,6 @@ export function PanelKeyGate({ children }: { children: ReactNode }) {
               }}
             >
               Reintentar
-            </Button>
-            <Button
-              size="small"
-              variant="ghost"
-              onClick={() => void checkKeyStatus()}
-            >
-              Continuar sin verificar
             </Button>
           </div>
         </Card>

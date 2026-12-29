@@ -116,7 +116,7 @@ export function CveContent({ demo }: { demo: DemoData | null }) {
       let handles: Record<string, string> = {};
       if (reporterIds.length > 0) {
         const { data: profData, error: profError } = await supabase
-          .from("profiles")
+          .from("profiles_public")
           .select("id,handle")
           .in("id", reporterIds);
         if (profError) throw profError;

@@ -28,7 +28,7 @@ import { initialsOf } from "@/lib/demo";
 import { levelInfo, rankInfo } from "@/lib/ranks";
 import { colorForName, daysUntilLabel, fmtDate, plural } from "@/components/format";
 import { checkImageDimensions, validateImageFile } from "@/lib/uploads";
-import { STORAGE_BUCKETS, uploadToStorage } from "@/lib/storage";
+import { STORAGE_BUCKETS, removeFromStorageUrl, uploadToStorage } from "@/lib/storage";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/components/localProfile";
@@ -942,7 +942,7 @@ export function HomeContent({ demo }: { demo: DemoData | null }) {
       const reactions = (reactionRows ?? []) as unknown as ReactionRow[];
       const authorIds = [...new Set([...rows.map((r) => r.author_id), ...comments.map((c) => c.author_id)])];
       const { data: profileRows } = authorIds.length
-        ? await supabase.from("profiles").select("id, handle, display_name, avatar_color, avatar_url").in("id", authorIds)
+        ? await supabase.from("profiles_public").select("id, handle, display_name, avatar_color, avatar_url").in("id", authorIds)
         : { data: [] as ProfileRow[] };
       if (cancelled) return;
       const profiles = new Map<string, ProfileRow>();
@@ -1020,14 +1020,14 @@ export function HomeContent({ demo }: { demo: DemoData | null }) {
 
       /* Sugerencias: perfiles recientes que no soy yo. */
       const { data: suggRows } = await supabase
-        .from("profiles")
-        .select("id, handle, display_name, avatar_color, avatar_url")
+        .from("profiles_public")
+        .select("id, handle, display_name, avatar_color, avatar_url, visibility")
         .order("created_at", { ascending: false })
         .limit(10);
       if (cancelled) return;
       setSuggestions(
-        ((suggRows ?? []) as unknown as ProfileRow[])
-          .filter((p) => p.id !== userId)
+        ((suggRows ?? []) as unknown as (ProfileRow & { visibility?: string })[])
+          .filter((p) => p.id !== userId && p.visibility !== "private")
           .slice(0, 5)
           .map((p) => ({
             id: p.id,
@@ -1387,6 +1387,7 @@ export function HomeContent({ demo }: { demo: DemoData | null }) {
 
   async function deleteOnlinePost(id: string): Promise<void> {
     if (!requireAuth() || !user) return;
+    const imageUrl = onlinePosts.find((x) => x.id === id)?.img;
     const { error } = await createClient()
       .from("posts")
       .delete()
@@ -1396,6 +1397,9 @@ export function HomeContent({ demo }: { demo: DemoData | null }) {
       setOnlineError("No se pudo eliminar la publicación. Inténtalo de nuevo.");
       return;
     }
+    /* La foto también se borra de Storage: si no, seguiría
+       accesible por su URL pública (A6). */
+    void removeFromStorageUrl(imageUrl);
     /* En la base, borrar el post borra en cascada sus respuestas y
        reposts; aquí se quitan igual. */
     setOnlinePosts((prev) =>

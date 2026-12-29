@@ -196,7 +196,7 @@ export function ReelsFeed({ demo }: { demo: DemoData | null }) {
       );
       if (!mounted) return;
       const { data: profiles } = await supabase
-        .from("profiles")
+        .from("profiles_public")
         .select("id,handle,display_name,avatar_color,avatar_url")
         .in(
           "id",

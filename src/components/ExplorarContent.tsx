@@ -131,14 +131,14 @@ function ExplorarOnline({ initialQuery }: { initialQuery?: string }) {
       setTopics([...catMap.entries()].map(([cat, n]) => ({ cat, n })).sort((a, b) => b.n - a.n));
 
       const { data: profileRows } = await supabase
-        .from("profiles")
-        .select("id, handle, display_name, avatar_color")
+        .from("profiles_public")
+        .select("id, handle, display_name, avatar_color, visibility")
         .order("created_at", { ascending: false })
         .limit(50);
       if (cancelled) return;
       setPeople(
-        (((profileRows ?? []) as { id: string; handle: string; display_name: string; avatar_color: string }[]))
-          .filter((p) => p.id !== user?.id)
+        (((profileRows ?? []) as { id: string; handle: string; display_name: string; avatar_color: string; visibility?: string }[]))
+          .filter((p) => p.id !== user?.id && p.visibility !== "private")
           .map((p) => ({
             id: p.id,
             name: p.display_name || p.handle,
@@ -182,7 +182,7 @@ function ExplorarOnline({ initialQuery }: { initialQuery?: string }) {
             .order("created_at", { ascending: false })
             .limit(20),
           supabase
-            .from("profiles")
+            .from("profiles_public")
             .select("id, handle, display_name, avatar_color")
             .or(`handle.ilike.${like},display_name.ilike.${like}`)
             .limit(20),
@@ -190,7 +190,7 @@ function ExplorarOnline({ initialQuery }: { initialQuery?: string }) {
         const posts = ((postRows ?? []) as { id: string; body: string; author_id: string; created_at: string }[]);
         const authorIds = [...new Set(posts.map((p) => p.author_id))];
         const { data: authorRows } = authorIds.length
-          ? await supabase.from("profiles").select("id, handle, display_name").in("id", authorIds)
+          ? await supabase.from("profiles_public").select("id, handle, display_name").in("id", authorIds)
           : { data: [] as { id: string; handle: string; display_name: string }[] };
         const authors = new Map(
           (((authorRows ?? []) as { id: string; handle: string; display_name: string }[])).map((a) => [a.id, a]),

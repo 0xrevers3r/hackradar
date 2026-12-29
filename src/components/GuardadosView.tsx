@@ -83,7 +83,7 @@ function GuardadosOnline() {
       );
       const authorIds = [...new Set([...posts.values()].map((p) => p.author_id))];
       const { data: profileRows } = authorIds.length
-        ? await supabase.from("profiles").select("id, handle").in("id", authorIds)
+        ? await supabase.from("profiles_public").select("id, handle").in("id", authorIds)
         : { data: [] as { id: string; handle: string }[] };
       if (cancelled) return;
       const handles = new Map(

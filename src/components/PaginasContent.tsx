@@ -233,7 +233,7 @@ export function PaginasContent({ demo }: { demo: DemoData | null }) {
       const authorIds = [...new Set(rows.map((p) => p.author_id))];
       const { data: authorRows } = authorIds.length
         ? await supabase
-            .from("profiles")
+            .from("profiles_public")
             .select("id,handle,display_name")
             .in("id", authorIds)
         : { data: [] as { id: string; handle: string; display_name: string }[] };

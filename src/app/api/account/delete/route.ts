@@ -39,6 +39,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient as createServerSupabaseClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { rateLimited } from "@/lib/rateLimit";
+import {
+  initialPendingTables,
+  isDataDeleted,
+} from "@/lib/accountDeletion";
 
 /* Tabla y columna por las que se identifica al usuario. Dos
    eliminaciones por tabla cuando el usuario aparece en dos columnas
@@ -167,8 +171,13 @@ export async function POST(request: Request) {
   }
 
   /* Borrado de las filas del usuario, tabla por tabla. Un fallo en
-     una tabla no frena las demás: se anota y se sigue. */
-  const pendingTables: string[] = [];
+     una tabla no frena las demás: se anota y se sigue. Sin
+     service_role, las tablas que RLS no deja borrar al cliente
+     (ctf_solves, training_progress, training_attempts,
+     subscriptions) nacen ya como pendientes: su DELETE borra cero
+     filas sin dar error, así que esperar al error las daría por
+     borradas sin estarlo. */
+  const pendingTables: string[] = initialPendingTables(Boolean(service));
   for (const { table, column } of USER_ROWS) {
     const { error } = await db.from(table).delete().eq(column, userId);
     if (error && !pendingTables.includes(table)) pendingTables.push(table);
@@ -267,7 +276,9 @@ export async function POST(request: Request) {
 
   return Response.json({
     ok: true,
-    dataDeleted: true,
+    /* Solo es true si no quedó ninguna tabla pendiente: sin
+       service_role quedan las que RLS no deja borrar al cliente. */
+    dataDeleted: isDataDeleted(pendingTables),
     authDeleted,
     deletionRequested,
     pendingTables,

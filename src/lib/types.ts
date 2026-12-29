@@ -9,7 +9,17 @@
 /** Id de usuario = id de Supabase Auth = id del perfil. */
 export type UserId = string;
 
-export type PlanId = "free" | "basico" | "medio" | "avanzado";
+/* free = usuario (todo gratis). basico/medio/avanzado son los
+   planes de usuario viejos, ya no se venden; organizador_* son
+   los únicos planes de pago actuales. */
+export type PlanId =
+  | "free"
+  | "basico"
+  | "medio"
+  | "avanzado"
+  | "organizador_empresa"
+  | "organizador_escuela"
+  | "organizador_comunidad";
 
 export type AccountType = "personal" | "empresa" | "escuela" | "comunidad";
 

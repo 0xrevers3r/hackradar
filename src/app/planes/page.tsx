@@ -25,6 +25,7 @@ export default async function Page(props: PageProps<"/planes">) {
         desc="Para usuarios todo es gratis, con todas las funciones desbloqueadas. Apoyar es voluntario en Buy Me a Coffee; solo los organizadores pagan, con Mercado Pago."
       />
       <PlanTable
+        cobro={typeof sp.cobro === "string" ? sp.cobro : undefined}
         points={demo ? demo.points : undefined}
         referrals={demo ? demo.referrals : undefined}
         refCode={demo ? demo.refCode : undefined}

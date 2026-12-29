@@ -1,146 +1,53 @@
-/* POST /api/payments/webhook — notificaciones de Mercado Pago.
+/* POST /api/payments/webhook — notificaciones de Mercado Pago
+   (API de Orders, Checkout Pro).
    Flujo, en orden:
-   1. Solo se atiende `type=payment` con `data.id`.
-   2. Se verifica la firma HMAC (`x-signature` + secreto del webhook)
-      y su frescura (el `ts` firmado no puede tener más de 5 minutos:
-      un aviso válido capturado no se puede reenviar después). Sin
-      secreto configurado o firma inválida: 401, no se cree nada.
-   3. El pago se vuelve a leer desde la API de Mercado Pago (nunca
-      se confía en el cuerpo de la notificación).
-   4. Idempotencia: si `payment_events.mp_payment_id` ya existe, el
-      evento no se registra dos veces, pero el efecto SÍ se vuelve a
-      aplicar (la activación es reintentable: si un fallo transitorio
-      de BD dejó el plan sin activar, el reintento de Mercado Pago
-      lo activa en vez de devolver `duplicate` y perderlo).
-   5. Solo `status=approved` activa el plan: suscripción a 'active'
-      (30 días) + `profiles.plan` y `plan_expires_at`. Cualquier otro
-      estado solo queda registrado en `payment_events`. Además el
-      importe debe ser el del plan y en MXN: un pago aprobado por otro
-      importe no activa nada (queda registrado para revisarlo). Si un
-      UPDATE de activación falla, se devuelve 500 para que Mercado
-      Pago reintente (antes se devolvía 200 y la activación se perdía).
-   6. `refunded` / `charged_back` revocan el plan: la suscripción
-      activada por ESE pago pasa a 'cancelled' y el perfil vuelve a
-      'free' (salvo que el usuario tenga otra suscripción activa del
-      mismo plan, pagada con otro pago).
-   7. Límite por IP (120/min): frena el bombardeo de firmas inválidas.
-   Escribe con la service_role key (ver `src/lib/supabase/service.ts`):
-   el webhook no tiene sesión de usuario. Sin ella: 503 y Mercado
-   Pago reintentará más tarde. */
+   1. Solo se atiende el tópico de orders (`type`/`topic` "orders"
+      u "order") con `data.id` = id de la order. La URL se
+      configura en el panel de Mercado Pago (Tus integraciones →
+      Configuración de webhooks, evento "Order (Mercado Pago)"):
+      en Orders no hay notification_url por order.
+   2. Se verifica la firma HMAC (`x-signature` + secreto del
+      webhook) y su frescura (el `ts` firmado no puede tener más
+      de 5 minutos). Sin secreto o firma inválida: 401.
+   3. La order se vuelve a leer desde la API de Mercado Pago
+      (nunca se confía en el cuerpo de la notificación).
+   4. Idempotencia por order: `payment_events.mp_order_id` es
+      único, así que una order tiene una sola fila de evento que
+      se actualiza con cada aviso (created → processed →
+      refunded...). El efecto se vuelve a aplicar de forma segura
+      en cada aviso (ver `src/lib/payments/webhookEffect.ts`):
+      cada order activa como máximo una suscripción, un aviso
+      repetido no activa otra ni alarga el plan, y solo puede
+      reparar el perfil con la misma fecha de fin.
+   5. Solo `status=processed` (pago acreditado) activa el plan de
+      organizador: suscripción 'pending' a 'active' (30 días) +
+      `profiles.plan` y `plan_expires_at`. En una renovación, la
+      activa anterior del mismo plan pasa antes a 'expired' (si
+      no, `subscriptions_one_active_idx` rechaza la activación).
+      El importe debe ser el del plan y en MXN. Si un UPDATE de
+      activación falla, 500 para que Mercado Pago reintente.
+   6. `refunded` / `charged_back` revocan: la suscripción de ESA
+      order pasa a 'cancelled' y el perfil vuelve a 'free' (salvo
+      otra suscripción activa del mismo plan). Otros estados solo
+      quedan registrados.
+   7. Límite por IP (120/min): frena el bombardeo de firmas
+      inválidas.
+   Escribe con la service_role key: el webhook no tiene sesión.
+   Sin ella: 503 y Mercado Pago reintentará más tarde. */
 
 import { getPaymentsConfig } from "@/lib/payments/config";
 import { getPaymentsProvider } from "@/lib/payments/index";
-import { verifyWebhookSignature } from "@/lib/payments/mercadopago";
-import { isPaidPlan, PLAN_PRICES_MXN } from "@/lib/payments/types";
-import type { PaymentInfo } from "@/lib/payments/types";
+import {
+  normalizeOrderId,
+  verifyWebhookSignature,
+} from "@/lib/payments/mercadopago";
+import { parseExternalReference } from "@/lib/payments/types";
+import { applyOrderEffect } from "@/lib/payments/webhookEffect";
+import type { OrderInfo } from "@/lib/payments/types";
 import { rateLimited } from "@/lib/rateLimit";
 import { createServiceClient } from "@/lib/supabase/service";
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-/* Aplica el efecto de un pago ya verificado y re-leído: activar el
-   plan si está aprobado (con importe y moneda correctos) o revocarlo
-   si se reembolsó o se contracargó. Devuelve ok=false si un UPDATE
-   falló (el llamador responde 500 para que Mercado Pago reintente).
-   La activación es idempotente: solo pasa de 'pending' a 'active',
-   así que re-aplicarla no duplica nada. */
-async function applyPaymentEffect(
-  service: SupabaseClient,
-  payment: PaymentInfo,
-  userId: string,
-  plan: string | null,
-): Promise<{ ok: boolean }> {
-  if (payment.status === "approved" && userId && plan) {
-    /* El pago debe ser por el importe del plan y en MXN: sin esto,
-       un pago aprobado por otro importe (o en otra moneda) activaría
-       el plan igual. El evento ya quedó registrado arriba, así que
-       el cobro no se pierde: solo no activa el plan y se revisa. */
-    const expectedAmount = PLAN_PRICES_MXN[plan as keyof typeof PLAN_PRICES_MXN];
-    if (payment.currency !== "MXN" || payment.amount < expectedAmount) {
-      console.error(
-        "[webhook] Pago aprobado con importe incorrecto:",
-        `pago=${payment.id} plan=${plan} importe=${payment.amount} ${payment.currency} esperado=${expectedAmount} MXN`,
-      );
-      return { ok: true };
-    }
-    const now = new Date();
-    const end = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    const { error: subError } = await service
-      .from("subscriptions")
-      .update({
-        status: "active",
-        mp_payment_id: payment.id,
-        current_period_start: now.toISOString(),
-        current_period_end: end.toISOString(),
-      })
-      .eq("user_id", userId)
-      .eq("plan", plan)
-      .eq("status", "pending");
-    if (subError) {
-      console.error("[webhook] No se pudo activar la suscripción:", subError.message);
-      return { ok: false };
-    }
-    const { error: profError } = await service
-      .from("profiles")
-      .update({ plan, plan_expires_at: end.toISOString() })
-      .eq("id", userId);
-    if (profError) {
-      console.error("[webhook] No se pudo activar el plan del perfil:", profError.message);
-      return { ok: false };
-    }
-  }
-
-  if (
-    (payment.status === "refunded" || payment.status === "charged_back") &&
-    payment.id
-  ) {
-    /* Revocar solo la suscripción que activó ESE pago (no cualquier
-       suscripción del usuario): el mp_payment_id la identifica. */
-    const { data: sub } = await service
-      .from("subscriptions")
-      .select("id,user_id,plan")
-      .eq("mp_payment_id", payment.id)
-      .eq("status", "active")
-      .maybeSingle();
-    if (sub) {
-      const { error: subError } = await service
-        .from("subscriptions")
-        .update({ status: "cancelled" })
-        .eq("id", sub.id);
-      if (subError) {
-        console.error("[webhook] No se pudo cancelar la suscripción reembolsada:", subError.message);
-        return { ok: false };
-      }
-      /* El perfil solo vuelve a 'free' si no queda otra suscripción
-         activa del mismo plan (p. ej. el usuario volvió a pagar con
-         otro pago después del reembolso). */
-      const { data: otherActive } = await service
-        .from("subscriptions")
-        .select("id")
-        .eq("user_id", sub.user_id)
-        .eq("plan", sub.plan)
-        .eq("status", "active")
-        .limit(1);
-      if (!otherActive || otherActive.length === 0) {
-        const { error: profError } = await service
-          .from("profiles")
-          .update({ plan: "free", plan_expires_at: null })
-          .eq("id", sub.user_id)
-          .eq("plan", sub.plan);
-        if (profError) {
-          console.error("[webhook] No se pudo revocar el plan del perfil:", profError.message);
-          return { ok: false };
-        }
-      }
-    }
-  }
-
-  return { ok: true };
-}
 
 export async function POST(request: Request) {
-  /* Límite por IP: Mercado Pago reintenta los avisos, pero 120 por
-     minuto y origen sobran; frena el bombardeo de firmas inválidas
-     (cada intento cuesta un HMAC). Sin IP visible, un solo cubo. */
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   if (rateLimited(`webhook:${ip || "unknown"}`, 120, 60 * 1000)) {
@@ -166,14 +73,21 @@ export async function POST(request: Request) {
     return Response.json({ error: "bad_request" }, { status: 400 });
   }
 
-  /* Las notificaciones de prueba de Mercado Pago no traen pago. */
-  if (body.type !== "payment") {
+  /* Tópico de orders. Según la documentación el tópico es
+     "orders" (en el panel: "Order (Mercado Pago)"); se acepta
+     también "order" y el parámetro ?type= de la URL. Otros
+     tópicos (p. ej. notificaciones de prueba) se ignoran. */
+  const url = new URL(request.url);
+  const topic = String(body.type ?? body.topic ?? url.searchParams.get("type") ?? "");
+  if (topic !== "orders" && topic !== "order") {
     return Response.json({ received: true, ignored: true });
   }
   const data = body.data as Record<string, unknown> | undefined;
-  const paymentId =
-    typeof data?.id === "string" ? data.id : String(data?.id ?? "");
-  if (!paymentId) {
+  const orderId =
+    typeof data?.id === "string"
+      ? data.id
+      : String(data?.id ?? url.searchParams.get("data.id") ?? "");
+  if (!orderId) {
     return Response.json({ error: "bad_request" }, { status: 400 });
   }
 
@@ -183,7 +97,7 @@ export async function POST(request: Request) {
     config.webhookSecret,
     signature,
     requestId,
-    paymentId,
+    orderId,
   );
   if (!valid) {
     return Response.json(
@@ -200,56 +114,70 @@ export async function POST(request: Request) {
     );
   }
 
-  /* El pago se vuelve a leer desde la API de Mercado Pago (nunca se
-     confía en el cuerpo de la notificación). Se lee antes de la
-     comprobación de duplicado: si el aviso es un reintento, el
-     efecto se vuelve a aplicar (ver punto 4 del encabezado). */
-  let payment: PaymentInfo;
+  /* La order se vuelve a leer desde la API (nunca se confía en el
+     cuerpo). Se lee antes de la comprobación de duplicado: en un
+     reintento el efecto se vuelve a aplicar de forma segura. El id
+     se normaliza a mayúsculas solo para esta relectura: el
+     simulador del panel puede mandar el data.id en minúsculas y la
+     API solo conoce el id real en mayúsculas (ORDTST...). La firma
+     ya se verificó arriba con el data.id tal como llegó. */
+  let order: OrderInfo;
   try {
-    payment = await provider.getPayment(paymentId);
+    order = await provider.getOrder(normalizeOrderId(orderId));
   } catch {
     return Response.json(
-      { error: "provider_error", message: "No se pudo leer el pago." },
+      { error: "provider_error", message: "No se pudo leer la order." },
       { status: 502 },
     );
   }
 
-  /* external_reference = <user_id>:<plan>:<uuid> (lo puso checkout). */
-  const [userId, planRaw] = (payment.externalReference ?? "").split(":");
-  const plan = isPaidPlan(planRaw) ? planRaw : null;
+  const parsed = parseExternalReference(order.externalReference);
+  const userId = parsed?.userId ?? "";
+  const plan = parsed?.plan ?? null;
 
-  /* Idempotencia: un pago ya registrado no se registra dos veces. */
+  /* Una fila de evento por order (mp_order_id único): el primer
+     aviso la crea y los siguientes actualizan estado y raw, así
+     el historial refleja el último estado conocido sin duplicar. */
   const { data: existing } = await service
     .from("payment_events")
     .select("id")
-    .eq("mp_payment_id", paymentId)
+    .eq("mp_order_id", order.id)
     .maybeSingle();
 
+  const eventRow = {
+    mp_order_id: order.id,
+    mp_payment_id: order.paymentId,
+    user_id: userId || null,
+    plan,
+    status: order.status,
+    amount: order.amount,
+    currency: order.currency || "MXN",
+    raw: order.raw,
+  };
   if (!existing) {
-    const { error: eventError } = await service.from("payment_events").insert({
-      mp_payment_id: payment.id,
-      user_id: userId || null,
-      plan,
-      status: payment.status,
-      amount: payment.amount,
-      currency: payment.currency,
-      raw: payment.raw,
-    });
+    const { error: eventError } = await service
+      .from("payment_events")
+      .insert(eventRow);
+    if (eventError && !String(eventError.message).includes("duplicate")) {
+      return Response.json(
+        { error: "server_error", message: "No se pudo registrar el evento." },
+        { status: 500 },
+      );
+    }
+  } else {
+    const { error: eventError } = await service
+      .from("payment_events")
+      .update(eventRow)
+      .eq("mp_order_id", order.id);
     if (eventError) {
-      /* Otro proceso lo registró entre tanto: idempotente, no es error. */
-      if (!String(eventError.message).includes("duplicate")) {
-        return Response.json(
-          { error: "server_error", message: "No se pudo registrar el evento." },
-          { status: 500 },
-        );
-      }
+      return Response.json(
+        { error: "server_error", message: "No se pudo registrar el evento." },
+        { status: 500 },
+      );
     }
   }
 
-  /* Aplicar el efecto (activar o revocar). Si falla, 500 para que
-     Mercado Pago reintente: el reintento cae en la rama de
-     duplicado y vuelve a aplicar el efecto. */
-  const applied = await applyPaymentEffect(service, payment, userId, plan);
+  const applied = await applyOrderEffect(service, order, userId, plan);
   if (!applied.ok) {
     return Response.json(
       { error: "server_error", message: "No se pudo aplicar el pago. Se reintentará." },

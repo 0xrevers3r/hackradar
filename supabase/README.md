@@ -9,7 +9,7 @@ proyecto.
 ## Orden de migraciones
 
 Aplica los archivos de `migrations/` en orden numérico, de la
-001 a la 023 y luego la 025. **La 018 no existe** (se salta). En total se crean
+001 a la 025. **No existen la 018 ni la 024** (se saltan). En total se crean
 58 tablas, todas con RLS. La base arranca vacía, salvo el curso y
 las 5 lecciones de aprendizaje que siembra la 009.
 

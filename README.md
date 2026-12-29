@@ -79,8 +79,8 @@ invitación de equipo se crea igual y el código se muestra una
 sola vez como respaldo manual.
 
 La base de datos se crea aplicando las migraciones de
-`supabase/migrations/` en orden numérico (001–023; la 018 no
-existe) en tu proyecto Supabase. El orden, las dependencias, la
+`supabase/migrations/` en orden numérico (001–025; no existen
+la 018 ni la 024) en tu proyecto Supabase. El orden, las dependencias, la
 idempotencia y **cómo designar al primer administrador** de una
 instalación nueva están en
 [`supabase/README.md`](supabase/README.md).
@@ -130,7 +130,7 @@ hackradar/
 │           └── service.ts    # Cliente de servicio (solo servidor)
 └── supabase/
     ├── README.md             # Orden de migraciones y primer admin
-    └── migrations/           # 001_base … 023 (la 018 no existe)
+    └── migrations/           # 001_base … 025 (sin 018 ni 024)
 ```
 
 ## Convenciones
@@ -189,12 +189,13 @@ real: sidebar ≥1024px, barra inferior en móvil, área segura con
   `createClient()` (async) en `src/lib/supabase/server.ts`.
   Ambos toleran que falten las variables (avisan y usan valores
   neutros) para no romper el build.
-- Las migraciones viven en `supabase/migrations/` (001–023, la
-  018 no existe; 58 tablas, todas con RLS): moderación (015),
+- Las migraciones viven en `supabase/migrations/` (001–025, sin
+  la 018 ni la 024; 58 tablas, todas con RLS): moderación (015),
   ocultamiento y handles reservados (016), solicitudes de
   mensajes (017), invitaciones de administrador (019), notas
-  (020), clave del panel (021), correo de invitaciones (022) y
-  ajustes de perfil (023). Detalle en `supabase/README.md`.
+  (020), clave del panel (021), correo de invitaciones (022),
+  ajustes de perfil (023) y todo gratis para usuarios (025).
+  Detalle en `supabase/README.md`.
 - **Tiempo real:** `src/lib/realtime.ts` — Supabase Realtime
   para mensajes 1 a 1 sin recargar, solicitudes, notas efímeras,
   chat de salas y comunidades, indicador de escritura, «visto» y
@@ -223,8 +224,9 @@ real: sidebar ≥1024px, barra inferior en móvil, área segura con
   `/recuperar` y `/restablecer` son la recuperación de
   contraseña (canje PKCE en `/auth/callback`); Ajustes →
   Seguridad tiene el segundo factor TOTP opcional.
-- **Seguridad:** CSP y cabeceras en `next.config.ts` (solo en
-  producción), `security.txt` en `public/.well-known/security.txt`
+- **Seguridad:** CSP con nonce por petición en `src/proxy.ts`
+  y el resto de cabeceras en `next.config.ts`, `security.txt` en
+  `public/.well-known/security.txt`
   y validación de subidas por firma mágica en
   `src/lib/uploads.ts`.
 

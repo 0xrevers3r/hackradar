@@ -24,8 +24,9 @@ quiera puede apoyar voluntariamente en
 sostiene el alojamiento y el mantenimiento de la instancia, pero no
 desbloquea nada porque ya está todo desbloqueado. Solo los planes
 de organizador (empresas $749, escuelas privadas $349, comunidades
-$199 y escuelas públicas/gobierno gratis) se cobran, con Mercado
-Pago preparado pero sin activar.
+$199 y escuelas públicas/gobierno gratis) se cobran con Mercado
+Pago (Checkout Pro, API de Orders), con activación automática al
+aprobarse el pago.
 
 Puedes leer el código, levantar tu propia instancia para aprender
 o proponer mejoras. La app es 100% en línea: cuentas y contenido
@@ -79,7 +80,7 @@ invitación de equipo se crea igual y el código se muestra una
 sola vez como respaldo manual.
 
 La base de datos se crea aplicando las migraciones de
-`supabase/migrations/` en orden numérico (001–025; no existen
+`supabase/migrations/` en orden numérico (001–026; no existen
 la 018 ni la 024) en tu proyecto Supabase. El orden, las dependencias, la
 idempotencia y **cómo designar al primer administrador** de una
 instalación nueva están en
@@ -189,12 +190,13 @@ real: sidebar ≥1024px, barra inferior en móvil, área segura con
   `createClient()` (async) en `src/lib/supabase/server.ts`.
   Ambos toleran que falten las variables (avisan y usan valores
   neutros) para no romper el build.
-- Las migraciones viven en `supabase/migrations/` (001–025, sin
+- Las migraciones viven en `supabase/migrations/` (001–026, sin
   la 018 ni la 024; 58 tablas, todas con RLS): moderación (015),
   ocultamiento y handles reservados (016), solicitudes de
   mensajes (017), invitaciones de administrador (019), notas
   (020), clave del panel (021), correo de invitaciones (022),
-  ajustes de perfil (023) y todo gratis para usuarios (025).
+  ajustes de perfil (023), todo gratis para usuarios (025) y
+  pagos de organizador con Orders API (026).
   Detalle en `supabase/README.md`.
 - **Tiempo real:** `src/lib/realtime.ts` — Supabase Realtime
   para mensajes 1 a 1 sin recargar, solicitudes, notas efímeras,
@@ -205,12 +207,16 @@ real: sidebar ≥1024px, barra inferior en móvil, área segura con
   [Buy Me a Coffee](https://buymeacoffee.com/0xrevers3r) (sostiene
   alojamiento y mantenimiento, no desbloquea nada); solo pagan los
   organizadores: empresas $749, escuelas privadas $349, comunidades
-  $199 y escuelas públicas/gobierno gratis, con Mercado Pago
-  preparado pero sin activar.
+  $199 y escuelas públicas/gobierno gratis, cobrados con
+  Mercado Pago (Checkout Pro, API de Orders); la activación es
+  automática al aprobarse el pago.
 - **Pagos:** interfaz en `src/lib/payments/` (Mercado Pago
-  Checkout Pro), rutas `/api/payments/checkout` y
-  `/api/payments/webhook` (firma HMAC verificada, idempotente).
-  Sin credenciales no se cobra nada.
+  Checkout Pro con API de Orders), rutas
+  `/api/payments/checkout` y `/api/payments/webhook` (tópico de
+  orders, firma HMAC verificada, idempotente por `mp_order_id`).
+  Sin credenciales no se cobra nada. La URL del webhook se
+  configura en el panel de Mercado Pago (Tus integraciones →
+  Configuración de webhooks, evento «Order (Mercado Pago)»).
 - **Moderación oculta:** reportes en todo el contenido y panel
   en `/moderacion`, invisible en los menús y con 404 estándar
   para quien no sea del equipo. Entrar exige además una clave

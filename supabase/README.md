@@ -9,7 +9,7 @@ proyecto.
 ## Orden de migraciones
 
 Aplica los archivos de `migrations/` en orden numérico, de la
-001 a la 025. **No existen la 018 ni la 024** (se saltan). En total se crean
+001 a la 026. **No existen la 018 ni la 024** (se saltan). En total se crean
 58 tablas, todas con RLS. La base arranca vacía, salvo el curso y
 las 5 lecciones de aprendizaje que siembra la 009.
 
@@ -38,6 +38,7 @@ las 5 lecciones de aprendizaje que siembra la 009.
 | `022_invitaciones_correo_moderador.sql` | Código de invitación por correo y moderador también por invitación. Después de la 021. |
 | `023_ajustes_perfil.sql` | El registro respeta nombre/apodo elegidos; handle único sin importar mayúsculas. Después de la 022. |
 | `025_todo_gratis_usuarios.sql` | Todo gratis para usuarios: cursos de TrainingHub sin plan requerido y `submit_training_command()` sin chequeo de plan. Idempotente. Después de la 023. |
+| `026_pagos_organizadores_orders.sql` | Pagos de organizador con la API de Orders: planes `organizador_*` en los CHECK, `mp_order_id` en `subscriptions`/`payment_events` con unicidad por order. Idempotente. Después de la 025. |
 
 ### Cómo aplicarlas
 

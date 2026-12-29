@@ -224,7 +224,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         h: "1. El servicio",
-        p: "HackRadar es una comunidad gratuita para aprender y practicar seguridad informática: muro, hackatones, CTF, salas, equipos, tablero CVE colaborativo, guías y CTF guiados, expedientes, niveles y rangos. Para usuarios todo es gratis, con todas las funciones desbloqueadas: no hay planes de usuario pagados. Apoyar voluntariamente en Buy Me a Coffee sostiene el alojamiento y el mantenimiento, pero no desbloquea nada ni es requisito para usar el servicio. Solo las cuentas de organizador para empresas, escuelas y comunidades pagan, según la tabla de Planes y apoyo, con Mercado Pago preparado pero sin activar y confirmación directa con el equipo de HackRadar; ningún cobro se hace dentro de la app.",
+        p: "HackRadar es una comunidad gratuita para aprender y practicar seguridad informática: muro, hackatones, CTF, salas, equipos, tablero CVE colaborativo, guías y CTF guiados, expedientes, niveles y rangos. Para usuarios todo es gratis, con todas las funciones desbloqueadas: no hay planes de usuario pagados. Apoyar voluntariamente en Buy Me a Coffee sostiene el alojamiento y el mantenimiento, pero no desbloquea nada ni es requisito para usar el servicio. Solo las cuentas de organizador para empresas, escuelas y comunidades pagan, según la tabla de Planes y apoyo, con Mercado Pago: el pago se hace en el checkout de Mercado Pago y la activación es automática al aprobarse; HackRadar nunca ve ni guarda datos de tarjeta.",
       },
       {
         h: "2. Tu cuenta",

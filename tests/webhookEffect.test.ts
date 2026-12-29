@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { applyPaymentEffect } from "@/lib/payments/webhookEffect";
-import type { PaymentInfo } from "@/lib/payments/types";
+import { applyOrderEffect } from "@/lib/payments/webhookEffect";
+import type { OrderInfo } from "@/lib/payments/types";
 
 /* Cliente Supabase falso en memoria: implementa solo la cadena que
    usa webhookEffect (select/eq/order/limit/maybeSingle/update) y
@@ -109,14 +109,16 @@ function fakeService(db: Record<string, Row[]>): SupabaseClient {
   } as unknown as SupabaseClient;
 }
 
-function payment(overrides: Partial<PaymentInfo> = {}): PaymentInfo {
+function order(overrides: Partial<OrderInfo> = {}): OrderInfo {
   return {
-    id: "pago-1",
-    status: "approved",
-    amount: 49,
+    id: "ORD-1",
+    status: "processed",
+    statusDetail: "accredited",
+    amount: 199,
     currency: "MXN",
-    externalReference: "user-1:basico:uuid",
+    externalReference: null,
     payerEmail: null,
+    paymentId: "PAY-1",
     raw: {},
     ...overrides,
   };
@@ -125,45 +127,46 @@ function payment(overrides: Partial<PaymentInfo> = {}): PaymentInfo {
 const NOW = new Date("2026-12-28T12:00:00.000Z");
 const END = "2027-01-27T12:00:00.000Z";
 
-describe("applyPaymentEffect", () => {
+describe("applyOrderEffect (orders de organizador)", () => {
   it("activa una sola suscripción pendiente y el perfil", async () => {
     const db: Record<string, Row[]> = {
       subscriptions: [
-        { id: "sub-1", user_id: "user-1", plan: "basico", status: "pending", mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T10:00:00Z" },
-        { id: "sub-2", user_id: "user-1", plan: "basico", status: "pending", mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T11:00:00Z" },
+        { id: "sub-1", user_id: "user-1", plan: "organizador_comunidad", status: "pending", mp_order_id: "ORD-1", mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T10:00:00Z" },
+        { id: "sub-2", user_id: "user-1", plan: "organizador_comunidad", status: "pending", mp_order_id: null, mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T11:00:00Z" },
       ],
       profiles: [{ id: "user-1", plan: "free", plan_expires_at: null }],
     };
 
-    const result = await applyPaymentEffect(fakeService(db), payment(), "user-1", "basico", NOW);
+    const result = await applyOrderEffect(fakeService(db), order(), "user-1", "organizador_comunidad", NOW);
 
     expect(result.ok).toBe(true);
     expect(db.subscriptions[0].status).toBe("active");
-    expect(db.subscriptions[0].mp_payment_id).toBe("pago-1");
+    expect(db.subscriptions[0].mp_order_id).toBe("ORD-1");
+    expect(db.subscriptions[0].mp_payment_id).toBe("PAY-1");
     expect(db.subscriptions[0].current_period_end).toBe(END);
-    /* La otra pendiente no se activa con el mismo pago. */
+    /* La otra pendiente no se activa con la misma order. */
     expect(db.subscriptions[1].status).toBe("pending");
-    expect(db.profiles[0].plan).toBe("basico");
+    expect(db.profiles[0].plan).toBe("organizador_comunidad");
     expect(db.profiles[0].plan_expires_at).toBe(END);
   });
 
-  it("un aviso repetido del mismo pago no activa otra ni alarga el plan", async () => {
+  it("un aviso repetido de la misma order no activa otra ni alarga el plan", async () => {
     const db: Record<string, Row[]> = {
       subscriptions: [
-        { id: "sub-1", user_id: "user-1", plan: "basico", status: "pending", mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T10:00:00Z" },
-        { id: "sub-2", user_id: "user-1", plan: "basico", status: "pending", mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T11:00:00Z" },
+        { id: "sub-1", user_id: "user-1", plan: "organizador_comunidad", status: "pending", mp_order_id: null, mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T10:00:00Z" },
+        { id: "sub-2", user_id: "user-1", plan: "organizador_comunidad", status: "pending", mp_order_id: null, mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T11:00:00Z" },
       ],
       profiles: [{ id: "user-1", plan: "free", plan_expires_at: null }],
     };
     const service = fakeService(db);
 
-    await applyPaymentEffect(service, payment(), "user-1", "basico", NOW);
+    await applyOrderEffect(service, order(), "user-1", "organizador_comunidad", NOW);
     /* Reintento 10 días después: antes activaba sub-2 y movía el fin. */
-    const retry = await applyPaymentEffect(
+    const retry = await applyOrderEffect(
       service,
-      payment(),
+      order(),
       "user-1",
-      "basico",
+      "organizador_comunidad",
       new Date("2027-01-07T12:00:00.000Z"),
     );
 
@@ -171,47 +174,47 @@ describe("applyPaymentEffect", () => {
     expect(db.subscriptions[0].status).toBe("active");
     expect(db.subscriptions[0].current_period_end).toBe(END);
     expect(db.subscriptions[1].status).toBe("pending");
-    expect(db.subscriptions[1].mp_payment_id).toBeNull();
+    expect(db.subscriptions[1].mp_order_id).toBeNull();
     expect(db.profiles[0].plan_expires_at).toBe(END);
   });
 
   it("el reintento repara el perfil sin cambiar la fecha de fin", async () => {
     const db: Record<string, Row[]> = {
       subscriptions: [
-        { id: "sub-1", user_id: "user-1", plan: "basico", status: "active", mp_payment_id: "pago-1", current_period_end: END, created_at: "2026-12-28T10:00:00Z" },
+        { id: "sub-1", user_id: "user-1", plan: "organizador_comunidad", status: "active", mp_order_id: "ORD-1", mp_payment_id: "PAY-1", current_period_end: END, created_at: "2026-12-28T10:00:00Z" },
       ],
       /* El UPDATE del perfil falló la primera vez: sigue en free. */
       profiles: [{ id: "user-1", plan: "free", plan_expires_at: null }],
     };
 
-    const result = await applyPaymentEffect(
+    const result = await applyOrderEffect(
       fakeService(db),
-      payment(),
+      order(),
       "user-1",
-      "basico",
+      "organizador_comunidad",
       new Date("2027-01-07T12:00:00.000Z"),
     );
 
     expect(result.ok).toBe(true);
-    expect(db.profiles[0].plan).toBe("basico");
+    expect(db.profiles[0].plan).toBe("organizador_comunidad");
     expect(db.profiles[0].plan_expires_at).toBe(END);
   });
 
-  it("el reintento de un pago antiguo no pisa una activación más nueva", async () => {
+  it("el reintento de una order antigua no pisa una activación más nueva", async () => {
     const db: Record<string, Row[]> = {
       subscriptions: [
-        { id: "sub-vieja", user_id: "user-1", plan: "basico", status: "active", mp_payment_id: "pago-viejo", current_period_end: "2027-01-10T12:00:00.000Z", created_at: "2026-12-11T10:00:00Z" },
-        { id: "sub-nueva", user_id: "user-1", plan: "basico", status: "active", mp_payment_id: "pago-nuevo", current_period_end: "2027-02-15T12:00:00.000Z", created_at: "2027-01-16T10:00:00Z" },
-        { id: "sub-pendiente", user_id: "user-1", plan: "basico", status: "pending", mp_payment_id: null, current_period_end: null, created_at: "2027-01-20T10:00:00Z" },
+        { id: "sub-vieja", user_id: "user-1", plan: "organizador_comunidad", status: "active", mp_order_id: "ORD-vieja", mp_payment_id: "PAY-viejo", current_period_end: "2027-01-10T12:00:00.000Z", created_at: "2026-12-11T10:00:00Z" },
+        { id: "sub-nueva", user_id: "user-1", plan: "organizador_comunidad", status: "active", mp_order_id: "ORD-nueva", mp_payment_id: "PAY-nuevo", current_period_end: "2027-02-15T12:00:00.000Z", created_at: "2027-01-16T10:00:00Z" },
+        { id: "sub-pendiente", user_id: "user-1", plan: "organizador_comunidad", status: "pending", mp_order_id: null, mp_payment_id: null, current_period_end: null, created_at: "2027-01-20T10:00:00Z" },
       ],
-      profiles: [{ id: "user-1", plan: "basico", plan_expires_at: "2027-02-15T12:00:00.000Z" }],
+      profiles: [{ id: "user-1", plan: "organizador_comunidad", plan_expires_at: "2027-02-15T12:00:00.000Z" }],
     };
 
-    const result = await applyPaymentEffect(
+    const result = await applyOrderEffect(
       fakeService(db),
-      payment({ id: "pago-viejo" }),
+      order({ id: "ORD-vieja", paymentId: "PAY-viejo" }),
       "user-1",
-      "basico",
+      "organizador_comunidad",
       new Date("2027-01-21T12:00:00.000Z"),
     );
 
@@ -223,17 +226,17 @@ describe("applyPaymentEffect", () => {
   it("renovación: expira la activa anterior antes de activar la nueva", async () => {
     const db: Record<string, Row[]> = {
       subscriptions: [
-        { id: "sub-anterior", user_id: "user-1", plan: "basico", status: "active", mp_payment_id: "pago-anterior", current_period_end: "2026-12-30T12:00:00.000Z", created_at: "2026-11-30T10:00:00Z" },
-        { id: "sub-renovacion", user_id: "user-1", plan: "basico", status: "pending", mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T11:00:00Z" },
+        { id: "sub-anterior", user_id: "user-1", plan: "organizador_comunidad", status: "active", mp_order_id: "ORD-anterior", mp_payment_id: "PAY-anterior", current_period_end: "2026-12-30T12:00:00.000Z", created_at: "2026-11-30T10:00:00Z" },
+        { id: "sub-renovacion", user_id: "user-1", plan: "organizador_comunidad", status: "pending", mp_order_id: null, mp_payment_id: null, current_period_end: null, created_at: "2026-12-28T11:00:00Z" },
       ],
-      profiles: [{ id: "user-1", plan: "basico", plan_expires_at: "2026-12-30T12:00:00.000Z" }],
+      profiles: [{ id: "user-1", plan: "organizador_comunidad", plan_expires_at: "2026-12-30T12:00:00.000Z" }],
     };
 
-    const result = await applyPaymentEffect(
+    const result = await applyOrderEffect(
       fakeService(db),
-      payment({ id: "pago-renovacion" }),
+      order({ id: "ORD-renovacion", paymentId: "PAY-renovacion" }),
       "user-1",
-      "basico",
+      "organizador_comunidad",
       NOW,
     );
 
@@ -241,32 +244,32 @@ describe("applyPaymentEffect", () => {
     expect(result.ok).toBe(true);
     expect(db.subscriptions[0].status).toBe("expired");
     expect(db.subscriptions[1].status).toBe("active");
-    expect(db.subscriptions[1].mp_payment_id).toBe("pago-renovacion");
+    expect(db.subscriptions[1].mp_order_id).toBe("ORD-renovacion");
     expect(db.profiles[0].plan_expires_at).toBe(END);
   });
 
-  it("reembolso: cancela la suscripción de ese pago y libera el perfil", async () => {
+  it("reembolso: cancela la suscripción de esa order y libera el perfil", async () => {
     const db: Record<string, Row[]> = {
       subscriptions: [
-        { id: "sub-1", user_id: "user-1", plan: "basico", status: "active", mp_payment_id: "pago-1", current_period_end: END, created_at: "2026-12-28T10:00:00Z" },
+        { id: "sub-1", user_id: "user-1", plan: "organizador_comunidad", status: "active", mp_order_id: "ORD-1", mp_payment_id: "PAY-1", current_period_end: END, created_at: "2026-12-28T10:00:00Z" },
       ],
-      profiles: [{ id: "user-1", plan: "basico", plan_expires_at: END }],
+      profiles: [{ id: "user-1", plan: "organizador_comunidad", plan_expires_at: END }],
     };
     const service = fakeService(db);
 
-    const result = await applyPaymentEffect(
+    const result = await applyOrderEffect(
       service,
-      payment({ status: "refunded" }),
+      order({ status: "refunded", statusDetail: "refunded" }),
       "user-1",
-      "basico",
+      "organizador_comunidad",
       NOW,
     );
     /* Reintento del mismo reembolso: idempotente. */
-    const retry = await applyPaymentEffect(
+    const retry = await applyOrderEffect(
       service,
-      payment({ status: "refunded" }),
+      order({ status: "refunded", statusDetail: "refunded" }),
       "user-1",
-      "basico",
+      "organizador_comunidad",
       NOW,
     );
 
@@ -280,24 +283,24 @@ describe("applyPaymentEffect", () => {
   it("reembolso con otra suscripción activa del mismo plan no libera el perfil", async () => {
     const db: Record<string, Row[]> = {
       subscriptions: [
-        { id: "sub-reembolsada", user_id: "user-1", plan: "basico", status: "active", mp_payment_id: "pago-1", current_period_end: END, created_at: "2026-12-28T10:00:00Z" },
-        { id: "sub-otra", user_id: "user-1", plan: "basico", status: "active", mp_payment_id: "pago-2", current_period_end: "2027-02-27T12:00:00.000Z", created_at: "2027-01-28T10:00:00Z" },
+        { id: "sub-reembolsada", user_id: "user-1", plan: "organizador_comunidad", status: "active", mp_order_id: "ORD-1", mp_payment_id: "PAY-1", current_period_end: END, created_at: "2026-12-28T10:00:00Z" },
+        { id: "sub-otra", user_id: "user-1", plan: "organizador_comunidad", status: "active", mp_order_id: "ORD-2", mp_payment_id: "PAY-2", current_period_end: "2027-02-27T12:00:00.000Z", created_at: "2027-01-28T10:00:00Z" },
       ],
-      profiles: [{ id: "user-1", plan: "basico", plan_expires_at: "2027-02-27T12:00:00.000Z" }],
+      profiles: [{ id: "user-1", plan: "organizador_comunidad", plan_expires_at: "2027-02-27T12:00:00.000Z" }],
     };
 
-    const result = await applyPaymentEffect(
+    const result = await applyOrderEffect(
       fakeService(db),
-      payment({ status: "charged_back" }),
+      order({ status: "charged_back", statusDetail: "in_process" }),
       "user-1",
-      "basico",
+      "organizador_comunidad",
       NOW,
     );
 
     expect(result.ok).toBe(true);
     expect(db.subscriptions[0].status).toBe("cancelled");
     expect(db.subscriptions[1].status).toBe("active");
-    expect(db.profiles[0].plan).toBe("basico");
+    expect(db.profiles[0].plan).toBe("organizador_comunidad");
     expect(db.profiles[0].plan_expires_at).toBe("2027-02-27T12:00:00.000Z");
   });
 });

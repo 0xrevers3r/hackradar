@@ -4,17 +4,21 @@
    pagar para usar HackRadar. Apoyar es voluntario en Buy Me a
    Coffee (sostiene alojamiento y mantenimiento, no desbloquea
    nada porque ya está todo desbloqueado). Solo las cuentas de
-   organizador pagan, con Mercado Pago preparado pero sin activar
-   y confirmación directa con el equipo.
+   organizador pagan, con Mercado Pago (Checkout Pro): el pago se
+   hace en Mercado Pago y la activación es automática por webhook
+   al aprobarse.
    En demo, canjear puntos solo vive en memoria. */
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button, Card } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { refTierInfo, REF_TIERS } from "@/components/ProfileHeader";
 import { SUPPORT_URL } from "@/lib/support";
+import { PLAN_NAMES, type PaidPlanId } from "@/lib/payments/types";
+import { createClient } from "@/lib/supabase/client";
 
 const FREE_FEATURES = [
   "Muro, comentarios, reacciones, historias, reels y writeups",
@@ -31,11 +35,16 @@ const REWARDS = [
   { name: "Tema visual exclusivo", cost: 250 },
 ];
 
-const ORGANIZER_ROWS = [
-  { type: "Empresas", price: "$749 MXN", includes: "Eventos ilimitados, salas privadas y panel de organizador" },
-  { type: "Escuelas privadas", price: "$349 MXN", includes: "Eventos para su alumnado y salas privadas" },
-  { type: "Comunidades", price: "$199 MXN", includes: "Eventos comunitarios y salas privadas" },
-  { type: "Escuelas públicas y gobierno", price: "Gratis", includes: "Sin costo, con verificación de la institución" },
+const ORGANIZER_ROWS: Array<{
+  type: string;
+  price: string;
+  includes: string;
+  plan: PaidPlanId | null;
+}> = [
+  { type: "Empresas", price: "$749 MXN", includes: "Eventos ilimitados, salas privadas y panel de organizador", plan: "organizador_empresa" },
+  { type: "Escuelas privadas", price: "$349 MXN", includes: "Eventos para su alumnado y salas privadas", plan: "organizador_escuela" },
+  { type: "Comunidades", price: "$199 MXN", includes: "Eventos comunitarios y salas privadas", plan: "organizador_comunidad" },
+  { type: "Escuelas públicas y gobierno", price: "Gratis", includes: "Sin costo, con verificación de la institución", plan: null },
 ];
 
 export function PlanTable({
@@ -43,17 +52,98 @@ export function PlanTable({
   referrals,
   refCode,
   demo = false,
+  cobro,
 }: {
   points?: number;
   referrals?: number;
   refCode?: string;
+  /** Resultado del regreso del checkout (?cobro=exito|fallo|pendiente). */
+  cobro?: string;
   /** En demo los cambios viven solo en memoria. */
   demo?: boolean;
 }) {
+  const router = useRouter();
   const [pts, setPts] = useState<number>(points ?? 0);
   const [redemptions, setRedemptions] = useState<{ name: string; cost: number; date: string }[]>([]);
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
+  const [payingPlan, setPayingPlan] = useState<PaidPlanId | null>(null);
+  const [payError, setPayError] = useState("");
+  const [activeOrganizer, setActiveOrganizer] = useState<{
+    plan: string;
+    expiresAt: string | null;
+  } | null>(null);
+
+  /* Plan de organizador activo de la sesión, si lo hay: se lee del
+     perfil propio (RLS) para mostrarlo y no vender dos veces sin
+     avisar. En demo no se consulta nada. */
+  useEffect(() => {
+    if (demo) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const supabase = createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user || cancelled) return;
+        const { data } = await supabase
+          .from("profiles")
+          .select("plan,plan_expires_at")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (cancelled || !data) return;
+        const plan = String(data.plan ?? "");
+        const expiresAt = (data.plan_expires_at as string | null) ?? null;
+        if (
+          plan.startsWith("organizador_") &&
+          (!expiresAt || new Date(expiresAt).getTime() > Date.now())
+        ) {
+          setActiveOrganizer({ plan, expiresAt });
+        }
+      } catch {
+        /* Sin sesión o sin backend: simplemente no se muestra. */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [demo]);
+
+  async function payOrganizer(plan: PaidPlanId) {
+    if (demo) {
+      setPayError("En la demostración no se cobra nada.");
+      return;
+    }
+    setPayError("");
+    setPayingPlan(plan);
+    try {
+      const res = await fetch("/api/payments/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        checkout_url?: string;
+        message?: string;
+      };
+      if (res.status === 401) {
+        router.push("/?next=/planes");
+        return;
+      }
+      if (!res.ok || !data.checkout_url) {
+        setPayError(
+          data.message ?? "No se pudo crear el pago. Inténtalo de nuevo.",
+        );
+        setPayingPlan(null);
+        return;
+      }
+      window.location.assign(data.checkout_url);
+    } catch {
+      setPayError("No se pudo crear el pago. Revisa tu conexión e inténtalo de nuevo.");
+      setPayingPlan(null);
+    }
+  }
 
   const hasReferralData = typeof points === "number" && typeof referrals === "number";
   const rt = refTierInfo(referrals ?? 0);
@@ -171,6 +261,7 @@ export function PlanTable({
                 <th style={thStyle}>Tipo de organizador</th>
                 <th style={thStyle}>Precio mensual</th>
                 <th style={thStyle}>Incluye</th>
+                <th style={thStyle}>Contratar</th>
               </tr>
             </thead>
             <tbody>
@@ -181,6 +272,22 @@ export function PlanTable({
                     <b>{r.price}</b>
                   </td>
                   <td style={tdStyle}>{r.includes}</td>
+                  <td style={tdStyle}>
+                    {r.plan ? (
+                      <Button
+                        size="small"
+                        variant="accent"
+                        disabled={payingPlan !== null}
+                        onClick={() => payOrganizer(r.plan as PaidPlanId)}
+                      >
+                        {payingPlan === r.plan
+                          ? "Creando pago…"
+                          : "Pagar con Mercado Pago"}
+                      </Button>
+                    ) : (
+                      <span className="hint">Con verificación</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -190,12 +297,48 @@ export function PlanTable({
           Desliza a la derecha para ver precio e incluye de cada organizador.
         </p>
         <p className="hint">
-          Los planes de organizador se cobran con Mercado Pago, preparado
-          pero sin activar: hasta que el fundador configure las
-          credenciales no se cobra nada, y los pagos y verificaciones se
-          confirman directamente con el equipo de HackRadar. HackRadar
-          nunca ve ni guarda datos de tu tarjeta.
+          Los planes de organizador se cobran con Mercado Pago: pagas en
+          su checkout y tu cuenta de organizador se activa
+          automáticamente al aprobarse el pago, por 30 días. Al vencer,
+          vuelves a pagar para renovar. Las escuelas públicas y de
+          gobierno son gratis con verificación de la institución, sin
+          botón de pago. HackRadar nunca ve ni guarda datos de tu
+          tarjeta.
         </p>
+        {cobro === "exito" ? (
+          <p className="notice" role="status">
+            Pago recibido por Mercado Pago. Si ya se aprobó, tu plan de
+            organizador se activa automáticamente en unos momentos;
+            recarga esta página para verlo.
+          </p>
+        ) : cobro === "pendiente" ? (
+          <p className="notice" role="status">
+            Tu pago quedó pendiente en Mercado Pago. Cuando se apruebe,
+            el plan se activa automáticamente.
+          </p>
+        ) : cobro === "fallo" ? (
+          <p className="notice" role="status">
+            El pago no se completó y no se activó ningún plan. Puedes
+            intentarlo de nuevo cuando quieras.
+          </p>
+        ) : null}
+        {activeOrganizer ? (
+          <p className="notice" role="status">
+            Ya tienes activo el plan{" "}
+            {PLAN_NAMES[activeOrganizer.plan as PaidPlanId] ??
+              activeOrganizer.plan}
+            {activeOrganizer.expiresAt
+              ? ` hasta el ${new Date(activeOrganizer.expiresAt).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}`
+              : ""}
+            . Si pagas de nuevo el mismo plan, se renueva por 30 días
+            desde hoy.
+          </p>
+        ) : null}
+        {payError ? (
+          <p className="notice" role="alert">
+            {payError}
+          </p>
+        ) : null}
       </Card>
 
       {hasReferralData ? (

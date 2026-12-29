@@ -1,14 +1,14 @@
-/* Efecto de un pago de Mercado Pago ya verificado y re-leído desde
-   la API del proveedor: activar el plan si está aprobado (con
+/* Efecto de una order de Mercado Pago ya verificada y re-leído desde
+   la API del proveedor: activar el plan si está procesada/acreditada (con
    importe y moneda correctos) o revocarlo si se reembolsó o se
    contracargó. Lo llama la ruta del webhook con la service_role.
 
-   Idempotencia por pago: cada `mp_payment_id` activa COMO MÁXIMO
-   una suscripción. Antes, un aviso repetido de un pago antiguo
+   Idempotencia por order: cada `mp_order_id` activa COMO MÁXIMO
+   una suscripción. Antes, un aviso repetido de una order antigua
    volvía a aplicar el efecto sobre cualquier suscripción
    'pending' del usuario y el plan, alargando la fecha de fin sin
    un pago nuevo. Ahora:
-   - Si ya hay una suscripción con ese `mp_payment_id`, el pago ya
+   - Si ya hay una suscripción con ese `mp_order_id`, la order ya
      se consumió: no se activa ninguna otra. Si sigue 'active', el
      reintento solo puede REPARAR el perfil (p. ej. si el UPDATE
      del perfil falló la primera vez), con la MISMA fecha de fin
@@ -25,18 +25,20 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PLAN_PRICES_MXN } from "./types";
-import type { PaymentInfo } from "./types";
+import type { OrderInfo } from "./types";
 
 interface SubscriptionRow {
   id: string;
   user_id: string;
   plan: string;
   status: string;
+  mp_order_id: string | null;
   mp_payment_id: string | null;
   current_period_end: string | null;
 }
 
-const SUB_COLUMNS = "id,user_id,plan,status,mp_payment_id,current_period_end";
+const SUB_COLUMNS =
+  "id,user_id,plan,status,mp_order_id,mp_payment_id,current_period_end";
 
 function timeOf(value: string | null | undefined): number {
   if (!value) return 0;
@@ -45,7 +47,7 @@ function timeOf(value: string | null | undefined): number {
 }
 
 /* Repara profiles.plan/plan_expires_at desde una suscripción ya
-   activa por este pago, sin cambiar su fecha de fin y sin pisar
+   activa por esta order, sin cambiar su fecha de fin y sin pisar
    una activación más nueva (otra suscripción activa del mismo
    plan con fin posterior, o un perfil que ya vence después). */
 async function repairProfileFromSubscription(
@@ -100,55 +102,72 @@ async function repairProfileFromSubscription(
   return { ok: true };
 }
 
-async function applyApproved(
+async function applyProcessed(
   service: SupabaseClient,
-  payment: PaymentInfo,
+  order: OrderInfo,
   userId: string,
   plan: string,
   now: Date,
 ): Promise<{ ok: boolean }> {
-  /* El pago debe ser por el importe del plan y en MXN: sin esto,
-     un pago aprobado por otro importe (o en otra moneda) activaría
+  /* La order debe ser por el importe del plan y en MXN: sin esto,
+     una order procesada por otro importe (o en otra moneda) activaría
      el plan igual. El evento ya quedó registrado en la ruta, así
      que el cobro no se pierde: solo no activa el plan y se revisa. */
   const expectedAmount = PLAN_PRICES_MXN[plan as keyof typeof PLAN_PRICES_MXN];
-  if (payment.currency !== "MXN" || payment.amount < expectedAmount) {
+  if (order.currency !== "MXN" || order.amount < expectedAmount) {
     console.error(
-      "[webhook] Pago aprobado con importe incorrecto:",
-      `pago=${payment.id} plan=${plan} importe=${payment.amount} ${payment.currency} esperado=${expectedAmount} MXN`,
+      "[webhook] Order procesada con importe incorrecto:",
+      `order=${order.id} plan=${plan} importe=${order.amount} ${order.currency} esperado=${expectedAmount} MXN`,
     );
     return { ok: true };
   }
 
-  /* ¿Este pago ya activó una suscripción? Entonces ya se consumió:
+  /* ¿Esta order ya activó una suscripción? Entonces ya se consumió:
      un aviso repetido no activa otra ni alarga el plan. Solo cabe
      reparar el perfil si esa suscripción sigue activa. */
   const { data: already, error: alreadyError } = await service
     .from("subscriptions")
     .select(SUB_COLUMNS)
-    .eq("mp_payment_id", payment.id)
+    .eq("mp_order_id", order.id)
     .maybeSingle();
   if (alreadyError) {
-    console.error("[webhook] No se pudo comprobar el pago ya aplicado:", alreadyError.message);
+    console.error("[webhook] No se pudo comprobar la order ya aplicada:", alreadyError.message);
     return { ok: false };
   }
-  if (already) {
+  if (already && (already as SubscriptionRow).status !== "pending") {
+    /* Ya activada (o cancelada/expirada tras activarse): consumida.
+       Si sigue 'pending' es la fila que el checkout creó para esta
+       order y todavía hay que activarla abajo. */
     const sub = already as SubscriptionRow;
     if (sub.status !== "active") return { ok: true };
     return repairProfileFromSubscription(service, sub);
   }
 
-  /* Una sola suscripción pendiente: la más antigua del usuario y
-     el plan. Sin pendiente no hay nada que activar con este pago
-     (y el perfil no se toca). */
-  const { data: pendings, error: pendingError } = await service
+  /* La suscripción pendiente de ESTA order (el checkout guardó su
+     mp_order_id al crearla). Si no existe —p. ej. el INSERT del
+     checkout falló pero la order se pagó igual—, se cae a la
+     pendiente más antigua del usuario y el plan. Sin pendiente no
+     hay nada que activar con esta order (y el perfil no se toca). */
+  const { data: ownPending, error: ownPendingError } = await service
     .from("subscriptions")
     .select(SUB_COLUMNS)
-    .eq("user_id", userId)
-    .eq("plan", plan)
+    .eq("mp_order_id", order.id)
     .eq("status", "pending")
-    .order("created_at", { ascending: true })
-    .limit(1);
+    .maybeSingle();
+  if (ownPendingError) {
+    console.error("[webhook] No se pudo buscar la suscripción de la order:", ownPendingError.message);
+    return { ok: false };
+  }
+  const { data: pendings, error: pendingError } = ownPending
+    ? { data: [ownPending], error: null }
+    : await service
+        .from("subscriptions")
+        .select(SUB_COLUMNS)
+        .eq("user_id", userId)
+        .eq("plan", plan)
+        .eq("status", "pending")
+        .order("created_at", { ascending: true })
+        .limit(1);
   if (pendingError) {
     console.error("[webhook] No se pudo buscar la suscripción pendiente:", pendingError.message);
     return { ok: false };
@@ -156,8 +175,8 @@ async function applyApproved(
   const pending = ((pendings ?? []) as SubscriptionRow[])[0];
   if (!pending) {
     console.error(
-      "[webhook] Pago aprobado sin suscripción pendiente que activar:",
-      `pago=${payment.id} usuario=${userId} plan=${plan}`,
+      "[webhook] Order procesada sin suscripción pendiente que activar:",
+      `order=${order.id} usuario=${userId} plan=${plan}`,
     );
     return { ok: true };
   }
@@ -183,7 +202,8 @@ async function applyApproved(
     .from("subscriptions")
     .update({
       status: "active",
-      mp_payment_id: payment.id,
+      mp_order_id: order.id,
+      mp_payment_id: order.paymentId,
       current_period_start: now.toISOString(),
       current_period_end: end.toISOString(),
     })
@@ -196,12 +216,12 @@ async function applyApproved(
   }
   if (!activated || activated.length === 0) {
     /* Otro aviso simultáneo activó esta fila (o la consumió) entre
-       la lectura y el UPDATE: el pago ya quedó aplicado una vez.
+       la lectura y el UPDATE: la order ya quedó aplicada una vez.
        Se repara el perfil desde la suscripción que lo tenga. */
     const { data: winner } = await service
       .from("subscriptions")
       .select(SUB_COLUMNS)
-      .eq("mp_payment_id", payment.id)
+      .eq("mp_order_id", order.id)
       .maybeSingle();
     if (winner && (winner as SubscriptionRow).status === "active") {
       return repairProfileFromSubscription(service, winner as SubscriptionRow);
@@ -214,7 +234,7 @@ async function applyApproved(
     .update({ plan, plan_expires_at: end.toISOString() })
     .eq("id", userId);
   if (profError) {
-    /* La suscripción ya quedó activa con este pago: el reintento
+    /* La suscripción ya quedó activa con esta order: el reintento
        cae en la rama de reparación y arregla el perfil con la
        misma fecha de fin. */
     console.error("[webhook] No se pudo activar el plan del perfil:", profError.message);
@@ -225,17 +245,17 @@ async function applyApproved(
 
 async function applyRevoked(
   service: SupabaseClient,
-  payment: PaymentInfo,
+  order: OrderInfo,
 ): Promise<{ ok: boolean }> {
-  /* Revocar solo la suscripción que activó ESE pago (no cualquier
-     suscripción del usuario): el mp_payment_id la identifica. Se
+  /* Revocar solo la suscripción que activó ESA order (no cualquier
+     suscripción del usuario): el mp_order_id la identifica. Se
      busca en cualquier estado para que un reintento también repare
      el perfil si la primera vez se canceló la suscripción pero
      falló el UPDATE del perfil. */
   const { data: sub, error: subReadError } = await service
     .from("subscriptions")
     .select(SUB_COLUMNS)
-    .eq("mp_payment_id", payment.id)
+    .eq("mp_order_id", order.id)
     .maybeSingle();
   if (subReadError) {
     console.error("[webhook] No se pudo buscar la suscripción a revocar:", subReadError.message);
@@ -261,7 +281,7 @@ async function applyRevoked(
 
   /* El perfil solo vuelve a 'free' si no queda otra suscripción
      activa del mismo plan (p. ej. el usuario volvió a pagar con
-     otro pago después del reembolso) y si el perfil no viene de
+     otra order después del reembolso) y si el perfil no viene de
      una activación más nueva que la revocada. */
   const { data: otherActive, error: otherError } = await service
     .from("subscriptions")
@@ -305,21 +325,25 @@ async function applyRevoked(
   return { ok: true };
 }
 
-export async function applyPaymentEffect(
+export async function applyOrderEffect(
   service: SupabaseClient,
-  payment: PaymentInfo,
+  order: OrderInfo,
   userId: string,
   plan: string | null,
   now: Date = new Date(),
 ): Promise<{ ok: boolean }> {
-  if (payment.status === "approved" && userId && plan) {
-    return applyApproved(service, payment, userId, plan, now);
+  /* processed = pago acreditado (status_detail accredited o
+     partially_refunded: un reembolso parcial no revoca el mes).
+     created/processing/action_required/failed/canceled/expired no
+     activan ni revocan: solo quedan registrados en payment_events. */
+  if (order.status === "processed" && userId && plan) {
+    return applyProcessed(service, order, userId, plan, now);
   }
   if (
-    (payment.status === "refunded" || payment.status === "charged_back") &&
-    payment.id
+    (order.status === "refunded" || order.status === "charged_back") &&
+    order.id
   ) {
-    return applyRevoked(service, payment);
+    return applyRevoked(service, order);
   }
   return { ok: true };
 }

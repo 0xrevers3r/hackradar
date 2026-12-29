@@ -16,4 +16,4 @@ export function getPaymentsProvider(): PaymentsProvider | null {
 }
 
 export { isPaymentsConfigured } from "./config";
-export type { CheckoutPreference, PaidPlanId, PaymentInfo } from "./types";
+export type { CheckoutOrder, OrderInfo, PaidPlanId } from "./types";

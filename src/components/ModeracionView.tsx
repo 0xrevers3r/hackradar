@@ -11,8 +11,8 @@
      y enlace a Ajustes para activarlo. Si el chequeo de nivel
      falla (red), se muestra el error con reintento y opción de
      continuar con aviso: nunca una pantalla muerta que deje fuera
-     al admin. Ojo: la puerta aal2 es de interfaz; las políticas y
-     RPC de 015/016 no comprueban el nivel (ver la revisión de seguridad).
+     al admin. Desde 027 el servidor también lo exige: panel_unlocked()
+     comprueba aal2 si hay factor verificado, sin bypass.
    - Lee `reports`, `moderation_actions`, perfiles implicados,
      cuentas baneadas y equipo (migraciones 015/016). Las sanciones
      van por RPC (ban_user / unban_user / warn_user / set_user_role),
@@ -38,6 +38,7 @@ import { Icon } from "@/components/Icon";
 import { NotFoundView } from "@/components/NotFoundView";
 import { plural } from "@/components/format";
 import { useSessionUser } from "@/components/useSessionUser";
+import { removeFromStorageUrl } from "@/lib/storage";
 import { isSupabaseConfigured } from "@/components/localProfile";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -121,14 +122,13 @@ type Access =
   | { state: "ready"; actorId: string; actorRole: ProfileRole }
   | { state: "error"; message: string };
 
-/** Puerta de segundo factor para el panel (solo interfaz). */
+/** Puerta de segundo factor del panel (027 también la exige en servidor). */
 type MfaGate =
   | { state: "checking" }
   | { state: "ok" }
   | { state: "no_factor" }
   | { state: "needs_code"; factorId: string }
-  | { state: "error"; message: string }
-  | { state: "bypassed" };
+  | { state: "error"; message: string };
 
 type RiskFilter = "nuevas" | "reincidentes" | "24h" | null;
 
@@ -922,7 +922,7 @@ export function ModeracionView() {
   const actorRole: ProfileRole | null =
     access.state === "ready" ? access.actorRole : null;
   const mfaPassed =
-    mfa.state === "ok" || mfa.state === "no_factor" || mfa.state === "bypassed";
+    mfa.state === "ok" || mfa.state === "no_factor";
 
   /* -------- Paso 1: ¿hay sesión de equipo? Si no, 404. -------- */
   useEffect(() => {
@@ -1233,7 +1233,30 @@ export function ModeracionView() {
       } else if (p.kind === "borrar_contenido" && report) {
         const table = CONTENT_TABLES[report.target_type];
         if (!table) throw new Error("Este tipo de contenido no se puede borrar desde aquí.");
+        /* URLs de medios antes de borrar: tras borrar la fila, los
+           objetos también se quitan de Storage (A6; la política de
+           027 deja borrar objetos ajenos con el panel desbloqueado). */
+        const mediaCols =
+          table === "reels"
+            ? "video_url,poster_url"
+            : table === "posts" || table === "stories" || table === "community_posts"
+              ? "image_url"
+              : null;
+        let mediaUrls: string[] = [];
+        if (mediaCols) {
+          const { data: mediaRow } = await supabase
+            .from(table)
+            .select(mediaCols)
+            .eq("id", report.target_id)
+            .maybeSingle();
+          mediaUrls = Object.values(
+            (mediaRow ?? {}) as Record<string, unknown>,
+          ).filter((v): v is string => typeof v === "string" && !!v);
+        }
         const del = await supabase.from(table).delete().eq("id", report.target_id).select("id");
+        if (!del.error) {
+          for (const url of mediaUrls) void removeFromStorageUrl(url);
+        }
         if (del.error) throw new Error(`No se pudo borrar el contenido: ${del.error.message}`);
         const alreadyGone = !del.data || del.data.length === 0;
         const logErr = await logActionOnline("contenido_borrado", p.targetUserId, reason, report.id);
@@ -1807,15 +1830,12 @@ export function ModeracionView() {
           </h3>
           <p style={{ color: "var(--ink2)", fontSize: ".92rem" }}>
             {mfa.message} Puede ser un fallo de conexión. Reintenta; si sigue
-            fallando, puedes continuar con aviso para no quedarte fuera de tu
-            propio panel.
+            fallando, sin comprobar el segundo factor no se puede entrar
+            al panel (el servidor también lo exige desde la 027).
           </p>
           <div className="form-actions">
             <Button size="small" variant="accent" onClick={() => void checkMfa()}>
               Reintentar
-            </Button>
-            <Button size="small" variant="ghost" onClick={() => setMfa({ state: "bypassed" })}>
-              Continuar sin verificar
             </Button>
           </div>
         </Card>
@@ -1863,14 +1883,6 @@ export function ModeracionView() {
           cola.
         </p>
       ) : null}
-      {mfa.state === "bypassed" ? (
-        <p className="notice" role="status">
-          Entraste sin comprobar el segundo factor porque la comprobación
-          falló. Si tu cuenta tiene segundo factor, cierra sesión y vuelve a
-          entrar para verificarlo.
-        </p>
-      ) : null}
-
       {migrationMissing ? (
         <p className="notice error" role="alert">
           Falta aplicar la migración 015 de moderación en Supabase (tablas{" "}

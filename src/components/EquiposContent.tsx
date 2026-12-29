@@ -122,7 +122,7 @@ export function EquiposContent({ demo }: { demo: DemoData | null }) {
       let byId: Record<string, MemberProfile> = {};
       if (userIds.length > 0) {
         const { data: profilesData, error: profilesError } = await supabase
-          .from("profiles")
+          .from("profiles_public")
           .select("id,handle,display_name,avatar_color,skills")
           .in("id", userIds);
         if (profilesError) throw profilesError;
@@ -335,7 +335,7 @@ export function EquiposContent({ demo }: { demo: DemoData | null }) {
     try {
       const clean = handle.trim().replace(/^@/, "").toLowerCase();
       const { data: found, error: findError } = await supabase
-        .from("profiles")
+        .from("profiles_public")
         .select("id,handle")
         .eq("handle", clean)
         .maybeSingle();

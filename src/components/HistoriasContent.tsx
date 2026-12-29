@@ -25,7 +25,7 @@ import { StoryViewer, isStoryActive, storyAge } from "@/components/StoryViewer";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/components/localProfile";
 import { useSessionUser } from "@/components/useSessionUser";
-import { uploadToStorage } from "@/lib/storage";
+import { removeFromStorageUrl, uploadToStorage } from "@/lib/storage";
 import type { DemoData } from "@/lib/demo";
 import { initialsOf } from "@/lib/demo";
 import { validateImageFile, checkImageDimensions } from "@/lib/uploads";
@@ -122,7 +122,7 @@ export function HistoriasContent({ demo }: { demo: DemoData | null }) {
       }
       const rows = (data as Story[]).filter((s) => isStoryActive(Date.parse(s.created_at)));
       const { data: profiles } = await supabase
-        .from("profiles")
+        .from("profiles_public")
         .select("id,handle,display_name,avatar_color")
         .in(
           "id",
@@ -286,6 +286,7 @@ export function HistoriasContent({ demo }: { demo: DemoData | null }) {
   async function deleteStory(id: string) {
     if (mode === "server") {
       if (!requireLogin()) return;
+      const imageUrl = stories.find((s) => s.id === id)?.img;
       const { error } = await createClient()
         .from("stories")
         .delete()
@@ -295,6 +296,7 @@ export function HistoriasContent({ demo }: { demo: DemoData | null }) {
         setNotice("No se pudo eliminar la historia. Inténtalo de nuevo.");
         return;
       }
+      void removeFromStorageUrl(imageUrl);
     }
     setStories((prev) => prev.filter((s) => s.id !== id));
     setViewIndex(null);

@@ -39,7 +39,7 @@ import {
   useSessionUser,
 } from "@/components/useSessionUser";
 import { createClient } from "@/lib/supabase/client";
-import { uploadToStorage } from "@/lib/storage";
+import { removeFromStorageUrl, uploadToStorage } from "@/lib/storage";
 import {
   ACCOUNT_TYPES,
   AVATAR_COLORS,
@@ -447,7 +447,7 @@ export function AjustesView({ demo }: { demo: DemoData | null }) {
          base sigue siendo la barrera de verdad si hay carrera). */
       if (handleChanged && !handleError) {
         const { data: taken } = await supabase
-          .from("profiles")
+          .from("profiles_public")
           .select("id,handle")
           .ilike("handle", cleanHandle.replace(/_/g, "\\_"));
         if (
@@ -529,6 +529,10 @@ export function AjustesView({ demo }: { demo: DemoData | null }) {
         );
         return;
       }
+      /* Avatar/banner reemplazados: el objeto anterior se borra de
+         Storage para que no siga accesible por URL (A6). */
+      if (avatarUrl !== form.photo) void removeFromStorageUrl(form.photo);
+      if (bannerUrl !== form.banner) void removeFromStorageUrl(form.banner);
       saveLocalProfile({ ...patch, photo: avatarUrl, banner: bannerUrl });
       setSaved(loadLocalProfile());
       pendingPhotoFile.current = null;

@@ -80,7 +80,7 @@ invitación de equipo se crea igual y el código se muestra una
 sola vez como respaldo manual.
 
 La base de datos se crea aplicando las migraciones de
-`supabase/migrations/` en orden numérico (001–026; no existen
+`supabase/migrations/` en orden numérico (001–027; no existen
 la 018 ni la 024) en tu proyecto Supabase. El orden, las dependencias, la
 idempotencia y **cómo designar al primer administrador** de una
 instalación nueva están en
@@ -190,13 +190,14 @@ real: sidebar ≥1024px, barra inferior en móvil, área segura con
   `createClient()` (async) en `src/lib/supabase/server.ts`.
   Ambos toleran que falten las variables (avisan y usan valores
   neutros) para no romper el build.
-- Las migraciones viven en `supabase/migrations/` (001–026, sin
-  la 018 ni la 024; 58 tablas, todas con RLS): moderación (015),
+- Las migraciones viven en `supabase/migrations/` (001–027, sin
+  la 018 ni la 024; 59 tablas, todas con RLS): moderación (015),
   ocultamiento y handles reservados (016), solicitudes de
   mensajes (017), invitaciones de administrador (019), notas
   (020), clave del panel (021), correo de invitaciones (022),
-  ajustes de perfil (023), todo gratis para usuarios (025) y
-  pagos de organizador con Orders API (026).
+  ajustes de perfil (023), todo gratis para usuarios (025),
+  pagos de organizador con Orders API (026) y paquete crítico de
+  seguridad (027).
   Detalle en `supabase/README.md`.
 - **Tiempo real:** `src/lib/realtime.ts` — Supabase Realtime
   para mensajes 1 a 1 sin recargar, solicitudes, notas efímeras,

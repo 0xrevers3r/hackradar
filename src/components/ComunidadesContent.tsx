@@ -30,6 +30,7 @@ import { NoBackendNotice } from "@/components/NoBackendNotice";
 import { CommunityCard } from "@/components/CommunityCard";
 import { ProfileLink } from "@/components/ProfileLink";
 import { createClient } from "@/lib/supabase/client";
+import { removeFromStorageUrl } from "@/lib/storage";
 import { subscribeToCommunityChat } from "@/lib/realtime";
 import { isSupabaseConfigured } from "@/components/localProfile";
 import { useSessionUser } from "@/components/useSessionUser";
@@ -134,7 +135,7 @@ async function fetchProfiles(
   const unique = [...new Set(ids)].filter(Boolean);
   if (unique.length === 0) return map;
   const { data } = await supabase
-    .from("profiles")
+    .from("profiles_public")
     .select("id,handle,display_name,avatar_color")
     .in("id", unique);
   for (const row of (data ?? []) as ProfileMini[]) map.set(row.id, row);
@@ -641,6 +642,7 @@ export function ComunidadesContent({ demo }: { demo: DemoData | null }) {
     if (!selected) return;
     if (mode === "server") {
       if (!requireLogin()) return;
+      const imageUrl = selected.posts.find((p) => p.id === pid)?.img;
       const { error } = await createClient()
         .from("community_posts")
         .delete()
@@ -650,6 +652,7 @@ export function ComunidadesContent({ demo }: { demo: DemoData | null }) {
         setNotice("No se pudo eliminar la publicación. Inténtalo de nuevo.");
         return;
       }
+      void removeFromStorageUrl(imageUrl);
       setCounts((prev) => {
         const next = new Map(prev);
         const cur = next.get(selected.id) ?? { posts: 0, messages: 0 };

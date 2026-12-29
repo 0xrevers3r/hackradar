@@ -893,6 +893,8 @@ function MensajesServidor() {
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<MensajesTab>("inbox");
   const [responding, setResponding] = useState(false);
+  const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
+  const [blockBusy, setBlockBusy] = useState(false);
   /* Notas visibles; null = migración 020 sin aplicar (fila oculta). */
   const [notes, setNotes] = useState<NoteView[] | null>(null);
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
@@ -985,7 +987,7 @@ function MensajesServidor() {
     }
     const [othersResult, { data: msgs }] = await Promise.all([
       supabase
-        .from("conversation_participants")
+        .from("conversation_participants_view")
         .select("conversation_id,user_id,state")
         .in("conversation_id", convIds)
         .neq("user_id", userId),
@@ -1002,7 +1004,7 @@ function MensajesServidor() {
     if (othersResult.error) {
       logSupabaseError("cargar otros participantes", othersResult.error);
       const fallback = await supabase
-        .from("conversation_participants")
+        .from("conversation_participants_view")
         .select("conversation_id,user_id")
         .in("conversation_id", convIds)
         .neq("user_id", userId);
@@ -1019,7 +1021,7 @@ function MensajesServidor() {
     }
     const otherIds = [...new Set(otherByConv.values())];
     const { data: profiles } = await supabase
-      .from("profiles")
+      .from("profiles_public")
       .select("id,handle,display_name,avatar_color")
       .in(
         "id",
@@ -1087,7 +1089,7 @@ function MensajesServidor() {
         const supabase = createClient();
         const [{ data: parts }, { data: msgs }] = await Promise.all([
           supabase
-            .from("conversation_participants")
+            .from("conversation_participants_view")
             .select("user_id,state")
             .eq("conversation_id", conversationId),
           supabase
@@ -1109,7 +1111,7 @@ function MensajesServidor() {
         let handle = "";
         if (otherId) {
           const { data: profile } = await supabase
-            .from("profiles")
+            .from("profiles_public")
             .select("handle,display_name")
             .eq("id", otherId)
             .maybeSingle();
@@ -1160,6 +1162,17 @@ function MensajesServidor() {
       }
       setMyId(user.id);
       void loadConvs(user.id);
+      void supabase
+        .from("user_blocks")
+        .select("blocked_id")
+        .eq("blocker_id", user.id)
+        .then(({ data }) => {
+          if (data) {
+            setBlockedIds(
+              new Set(data.map((r) => String(r.blocked_id))),
+            );
+          }
+        });
       void supabase
         .from("profiles")
         .select("handle,display_name")
@@ -1327,6 +1340,40 @@ function MensajesServidor() {
     }
   }
 
+  async function toggleBlock(otherId: string) {
+    if (!myId || blockBusy || !otherId) return;
+    setBlockBusy(true);
+    setNotice("");
+    const supabase = createClient();
+    const blocked = blockedIds.has(otherId);
+    const { error } = blocked
+      ? await supabase
+          .from("user_blocks")
+          .delete()
+          .eq("blocker_id", myId)
+          .eq("blocked_id", otherId)
+      : await supabase
+          .from("user_blocks")
+          .insert({ blocker_id: myId, blocked_id: otherId });
+    setBlockBusy(false);
+    if (error) {
+      logSupabaseError("bloquear usuario", error);
+      setNotice("No se pudo guardar el bloqueo. Revisa tu conexión e inténtalo de nuevo.");
+      return;
+    }
+    setBlockedIds((prev) => {
+      const next = new Set(prev);
+      if (blocked) next.delete(otherId);
+      else next.add(otherId);
+      return next;
+    });
+    setNotice(
+      blocked
+        ? "Usuario desbloqueado: ya pueden escribirse."
+        : "Usuario bloqueado: ya no puede escribirte ni reabrir la conversación.",
+    );
+  }
+
   async function createConversation() {
     if (!myId) return;
     const h = handle.trim().replace(/^@/, "");
@@ -1338,7 +1385,7 @@ function MensajesServidor() {
     setNotice("");
     const supabase = createClient();
     const { data: profile, error: profileError } = await supabase
-      .from("profiles")
+      .from("profiles_public")
       .select("id,handle,display_name,avatar_color")
       .eq("handle", h)
       .maybeSingle();
@@ -1693,6 +1740,24 @@ function MensajesServidor() {
                   void respondRequest(selected.id, "declined")
                 }
               />
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  padding: ".4rem .8rem 0",
+                }}
+              >
+                <Button
+                  size="small"
+                  variant="ghost"
+                  disabled={blockBusy}
+                  onClick={() => void toggleBlock(selected.otherId)}
+                >
+                  {blockedIds.has(selected.otherId)
+                    ? "Desbloquear usuario"
+                    : "Bloquear usuario"}
+                </Button>
+              </div>
               <ChatThread
                 conv={threadConv}
                 onBack={() => setSelectedId(null)}

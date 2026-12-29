@@ -101,7 +101,7 @@ export function RoomCard({
     if (authorId === myId || fetchedAuthorsRef.current.has(authorId)) return;
     fetchedAuthorsRef.current.add(authorId);
     void createClient()
-      .from("profiles")
+      .from("profiles_public")
       .select("handle,display_name,avatar_color")
       .eq("id", authorId)
       .maybeSingle()

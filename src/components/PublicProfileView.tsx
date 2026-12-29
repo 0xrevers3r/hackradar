@@ -106,10 +106,9 @@ interface ProfileRow {
   account_type: string;
   visibility: string;
   founder_rank: string | null;
-  plan: string;
   banner_url: string | null;
   created_at: string;
-  banned_until?: string | null;
+  is_suspended?: boolean;
 }
 
 type Tab = "posts" | "reels" | "logros";
@@ -281,22 +280,17 @@ export function PublicProfileView({
 
     (async () => {
       const supabase = createClient();
+      /* Vista pública (027): columnas seguras, privacidad aplicada
+         en servidor y solo is_suspended, sin motivo de baneo ni
+         plan/rol/referral de otra cuenta. */
       const baseColumns =
-        "id,handle,display_name,bio,avatar_color,avatar_url,headline,city,school,team,skills,availability,availability_message,status,cover_color,account_type,visibility,founder_rank,plan,banner_url,created_at";
+        "id,handle,display_name,bio,avatar_color,avatar_url,headline,city,school,team,skills,availability,availability_message,status,cover_color,account_type,visibility,founder_rank,banner_url,created_at,is_suspended";
       const pattern = escapeLike(handle.toLowerCase());
-      let profileResult = await supabase
-        .from("profiles")
-        .select(`${baseColumns},banned_until`)
+      const profileResult = await supabase
+        .from("profiles_public")
+        .select(baseColumns)
         .ilike("handle", pattern)
         .maybeSingle();
-      /* Antes de la migración 015 no existe banned_until. */
-      if (profileResult.error) {
-        profileResult = await supabase
-          .from("profiles")
-          .select(baseColumns)
-          .ilike("handle", pattern)
-          .maybeSingle();
-      }
       if (!alive) return;
       if (profileResult.error) {
         setError("No se pudo cargar el perfil. Revisa tu conexión e inténtalo de nuevo.");
@@ -310,9 +304,7 @@ export function PublicProfileView({
         return;
       }
 
-      const suspended =
-        profile.banned_until === "infinity" ||
-        (!!profile.banned_until && Date.parse(profile.banned_until) > Date.now());
+      const suspended = profile.is_suspended === true;
       const visibility =
         profile.visibility === "private" || profile.visibility === "companies"
           ? profile.visibility
@@ -526,7 +518,7 @@ export function PublicProfileView({
         accountType: ACCOUNT_TYPE_LABELS[profile.account_type] ?? "Personal",
         status: profile.availability || profile.status || "Disponible",
         statusMsg: profile.availability_message,
-        planLabel: planIdToLabel(profile.plan),
+        planLabel: planIdToLabel("free"),
         color: profile.avatar_color,
         photo: profile.avatar_url ?? "",
         banner: profile.banner_url ?? "",

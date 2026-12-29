@@ -200,7 +200,7 @@ export function HackatonesContent({ demo }: { demo: DemoData | null }) {
       let handles: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: profData, error: profError } = await supabase
-          .from("profiles")
+          .from("profiles_public")
           .select("id,handle")
           .in("id", userIds);
         if (profError) throw profError;
@@ -241,7 +241,7 @@ export function HackatonesContent({ demo }: { demo: DemoData | null }) {
       > = {};
       if (userIds.length > 0) {
         const { data: profData, error: profError } = await supabase
-          .from("profiles")
+          .from("profiles_public")
           .select("id,handle,display_name,avatar_color")
           .in("id", userIds);
         if (profError) throw profError;

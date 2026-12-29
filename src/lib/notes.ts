@@ -50,7 +50,7 @@ export async function fetchNotes(myId: string): Promise<NoteView[] | null> {
   if (rows.length === 0) return [];
   const ids = [...new Set(rows.map((r) => r.user_id))];
   const { data: profiles } = await supabase
-    .from("profiles")
+    .from("profiles_public")
     .select("id,handle,display_name")
     .in("id", ids);
   const byId = new Map(

@@ -175,8 +175,12 @@ function timingSafeEqualHex(a: string, b: string): boolean {
  * Verifica la firma de un webhook de Mercado Pago.
  * Cabeceras: `x-signature: ts=<ts>,v1=<hmac>` y `x-request-id`.
  * El mensaje firmado es `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`
- * con HMAC-SHA256 y el secreto del webhook. Sin secreto configurado
- * no se puede verificar: devuelve false.
+ * con HMAC-SHA256 y el secreto del webhook. Ojo: Mercado Pago firma
+ * el `data.id` en MINÚSCULAS (los ids de order llegan alfanuméricos
+ * en mayúsculas, p. ej. ORDTST...), así que el manifest se arma con
+ * `dataId.toLowerCase()`; el id original se conserva para releer la
+ * order en la API. Sin secreto configurado no se puede verificar:
+ * devuelve false.
  */
 export async function verifyWebhookSignature(
   webhookSecret: string,
@@ -205,7 +209,9 @@ export async function verifyWebhookSignature(
   ) {
     return false;
   }
-  const manifest = `id:${dataId};request-id:${xRequestId};ts:${ts};`;
+  /* Mercado Pago firma data.id en minúsculas: ver comentario de la
+     función. Solo el manifest va en minúsculas. */
+  const manifest = `id:${dataId.toLowerCase()};request-id:${xRequestId};ts:${ts};`;
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(webhookSecret),

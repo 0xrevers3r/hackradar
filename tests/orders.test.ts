@@ -1,5 +1,10 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { buildOrderBody, parseOrder } from "@/lib/payments/mercadopago";
+import {
+  buildOrderBody,
+  parseOrder,
+  verifyWebhookSignature,
+} from "@/lib/payments/mercadopago";
 import {
   PLAN_PRICES_MXN,
   buildExternalReference,
@@ -128,5 +133,44 @@ describe("parseOrder (GET /v1/orders/{id})", () => {
     });
     expect(order.status).toBe("created");
     expect(order.paymentId).toBeNull();
+  });
+});
+
+describe("verifyWebhookSignature", () => {
+  const SECRET = "secreto-de-prueba";
+  const REQUEST_ID = "req-123";
+
+  function sign(dataId: string, ts: number): string {
+    const manifest = `id:${dataId};request-id:${REQUEST_ID};ts:${ts};`;
+    const v1 = createHmac("sha256", SECRET).update(manifest).digest("hex");
+    return `ts=${ts},v1=${v1}`;
+  }
+
+  it("id de order en mayúsculas: Mercado Pago firma en minúsculas", async () => {
+    const ts = Math.floor(Date.now() / 1000);
+    /* La notificación trae ORDTST... pero el HMAC se calculó sobre
+       la versión en minúsculas del id. */
+    const signature = sign("ordtst01ks5aj6htk2hrq3xj3c2jckp9", ts);
+    await expect(
+      verifyWebhookSignature(
+        SECRET,
+        signature,
+        REQUEST_ID,
+        "ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
+      ),
+    ).resolves.toBe(true);
+  });
+
+  it("firma inválida devuelve false", async () => {
+    const ts = Math.floor(Date.now() / 1000);
+    const signature = sign("ordtst01ks5aj6htk2hrq3xj3c2jckp9", ts);
+    await expect(
+      verifyWebhookSignature(
+        "otro-secreto",
+        signature,
+        REQUEST_ID,
+        "ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
+      ),
+    ).resolves.toBe(false);
   });
 });

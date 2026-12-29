@@ -26,7 +26,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
-export type TrainingLevel = "Principiante" | "Intermedio" | "Avanzado";
+export type TrainingLevel = "Principiante" | "Intermedio" | "Avanzado" | "Experto";
 export type TrainingGoal = "linux" | "web" | "forense" | "certificaciones";
 
 export const TRAINING_GOALS: { id: TrainingGoal; label: string }[] = [
@@ -45,6 +45,8 @@ export function levelDbToLabel(value: string | null): TrainingLevel | null {
       return "Intermedio";
     case "avanzado":
       return "Avanzado";
+    case "experto":
+      return "Experto";
     default:
       return null;
   }
@@ -59,6 +61,8 @@ export function levelLabelToDb(value: TrainingLevel): string {
       return "intermedio";
     case "Avanzado":
       return "avanzado";
+    case "Experto":
+      return "experto";
   }
 }
 
@@ -109,6 +113,36 @@ export interface TrainingLesson {
   /** Una pista por paso (no revela el comando). */
   hints: (string | null)[];
   cve_report: TrainingCveReport | null;
+  /* Caso (migración 028); vacío en lecciones clásicas. */
+  context: string;
+  scenario: string;
+  requirements: string;
+  topic: string;
+  evidence: TrainingEvidenceFile[];
+  sources: TrainingSource[];
+  suggested_commands: string[];
+  badge_slug: string | null;
+  tasks: TrainingCaseTask[];
+  course_slug: string;
+  course_order: number;
+}
+
+export interface TrainingCaseTask {
+  id: string;
+  type: "opcion" | "orden" | "informe";
+  title: string;
+  prompt: string;
+  options: { id: string; label: string }[];
+}
+export interface TrainingEvidenceFile { name: string; body: string }
+export interface TrainingSource { name: string; url: string }
+export interface TrainingBadge {
+  slug: string; name: string; description: string; icon: string;
+  level: string | null; awarded_at: string | null;
+}
+export interface TrainingCaseClosure {
+  explanation: string; mitigation: string; sources: TrainingSource[];
+  badge_slug: string | null;
 }
 
 export interface TrainingProgressRow {
@@ -182,6 +216,41 @@ function mapLesson(row: Record<string, unknown>): TrainingLesson | null {
     total_steps: row.total_steps,
     hints,
     cve_report: isValidCveReport(row.cve_report) ? row.cve_report : null,
+    context: typeof row.context === "string" ? row.context : "",
+    scenario: typeof row.scenario === "string" ? row.scenario : "",
+    requirements: typeof row.requirements === "string" ? row.requirements : "",
+    topic: typeof row.topic === "string" ? row.topic : "",
+    evidence: Array.isArray(row.evidence)
+      ? (row.evidence as Record<string, unknown>[])
+          .filter((e) => typeof e.name === "string" && typeof e.body === "string")
+          .map((e) => ({ name: e.name as string, body: e.body as string }))
+      : [],
+    sources: Array.isArray(row.sources)
+      ? (row.sources as Record<string, unknown>[])
+          .filter((e) => typeof e.name === "string" && typeof e.url === "string" && /^https:\/\//.test(e.url as string))
+          .map((e) => ({ name: e.name as string, url: e.url as string }))
+      : [],
+    suggested_commands: Array.isArray(row.suggested_commands)
+      ? row.suggested_commands.filter((c): c is string => typeof c === "string")
+      : [],
+    badge_slug: typeof row.badge_slug === "string" ? row.badge_slug : null,
+    tasks: Array.isArray(row.tasks_public)
+      ? (row.tasks_public as Record<string, unknown>[])
+          .filter((t) => typeof t.id === "string" && typeof t.prompt === "string")
+          .map((t) => ({
+            id: t.id as string,
+            type: (t.type === "orden" || t.type === "informe" ? t.type : "opcion") as TrainingCaseTask["type"],
+            title: typeof t.title === "string" ? t.title : "",
+            prompt: t.prompt as string,
+            options: Array.isArray(t.options)
+              ? (t.options as Record<string, unknown>[])
+                  .filter((o) => typeof o.id === "string" && typeof o.label === "string")
+                  .map((o) => ({ id: o.id as string, label: o.label as string }))
+              : [],
+          }))
+      : [],
+    course_slug: typeof row.course_slug === "string" ? row.course_slug : "",
+    course_order: typeof row.course_order === "number" ? row.course_order : 0,
   };
 }
 
@@ -209,9 +278,9 @@ export async function loadTrainingLessons(
   const { data, error } = await supabase
     .from("training_lessons_public")
     .select(
-      "id,course_id,slug,title,category,objective,level,duration_minutes,order_index,total_steps,hints,cve_report",
+      "id,course_id,slug,title,category,objective,level,duration_minutes,order_index,total_steps,hints,cve_report,context,scenario,requirements,topic,evidence,sources,suggested_commands,badge_slug,tasks_public,course_slug,course_order",
     )
-    .order("course_id")
+    .order("course_order")
     .order("order_index");
   if (error) {
     throw new Error("No se pudieron cargar las lecciones del servidor.");
@@ -366,6 +435,87 @@ export async function submitTrainingCommand(
       typeof result.totalSteps === "number" ? result.totalSteps : 0,
     output: typeof result.output === "string" ? result.output : null,
   };
+}
+
+
+async function caseApi(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  let response: Response;
+  try {
+    response = await fetch("/api/training/case", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error("Sin conexión con el servidor. Revisa tu conexión e inténtalo de nuevo.");
+  }
+  const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!response.ok || !body || typeof body.error === "string") {
+    const code = typeof body?.error === "string" ? body.error : "server_error";
+    const messages: Record<string, string> = {
+      not_authenticated: "Inicia sesión para practicar el caso.",
+      no_hints: "Este nivel no tiene pistas.",
+      no_more_hints: "Ya no quedan pistas para este paso.",
+      not_completed: "Completa el caso para ver la explicación final.",
+      rate_limited: "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
+      locked: "Completa la lección anterior para desbloquear esta.",
+    };
+    throw new Error(messages[code] ?? "No se pudo validar en el servidor. Inténtalo de nuevo.");
+  }
+  return body;
+}
+
+export async function submitTrainingTask(lessonId: string, taskId: string, answer: string) {
+  const r = await caseApi({ action: "task", lessonId, taskId, answer });
+  return { accepted: r.accepted === true, completed: r.completed === true };
+}
+
+export async function requestTrainingHint(lessonId: string, hintKey: string) {
+  const r = await caseApi({ action: "hint", lessonId, hintKey });
+  return {
+    hint: typeof r.hint === "string" ? r.hint : "",
+    hintsUsed: typeof r.hints_used === "number" ? r.hints_used : 0,
+    hintsTotal: typeof r.hints_total === "number" ? r.hints_total : 0,
+  };
+}
+
+export async function loadTrainingCaseClosure(lessonId: string): Promise<TrainingCaseClosure> {
+  const r = await caseApi({ action: "closure", lessonId });
+  return {
+    explanation: typeof r.explanation === "string" ? r.explanation : "",
+    mitigation: typeof r.mitigation === "string" ? r.mitigation : "",
+    sources: Array.isArray(r.sources) ? (r.sources as TrainingSource[]) : [],
+    badge_slug: typeof r.badge_slug === "string" ? r.badge_slug : null,
+  };
+}
+
+export async function loadTrainingTaskProgress(
+  supabase: SupabaseClient, userId: string,
+): Promise<Record<string, string[]>> {
+  const { data, error } = await supabase
+    .from("training_task_progress").select("lesson_id,task_id").eq("user_id", userId);
+  if (error) return {};
+  const out: Record<string, string[]> = {};
+  for (const row of (data ?? []) as { lesson_id: string; task_id: string }[]) {
+    (out[row.lesson_id] ??= []).push(row.task_id);
+  }
+  return out;
+}
+
+export async function loadTrainingBadges(
+  supabase: SupabaseClient, userId: string,
+): Promise<TrainingBadge[]> {
+  const [catalog, mine] = await Promise.all([
+    supabase.from("training_badges").select("slug,name,description,icon,level"),
+    supabase.from("training_user_badges").select("badge_slug,awarded_at").eq("user_id", userId),
+  ]);
+  if (catalog.error) return [];
+  const awarded = new Map(
+    ((mine.data ?? []) as { badge_slug: string; awarded_at: string }[])
+      .map((r) => [r.badge_slug, r.awarded_at]),
+  );
+  return ((catalog.data ?? []) as Omit<TrainingBadge, "awarded_at">[])
+    .map((b) => ({ ...b, awarded_at: awarded.get(b.slug) ?? null }));
 }
 
 /** Cliente del navegador para las lecturas de TrainingHub. */

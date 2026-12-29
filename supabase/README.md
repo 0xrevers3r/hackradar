@@ -9,8 +9,8 @@ proyecto.
 ## Orden de migraciones
 
 Aplica los archivos de `migrations/` en orden numérico, de la
-001 a la 027. **No existen la 018 ni la 024** (se saltan). En total se crean
-59 tablas, todas con RLS. La base arranca vacía, salvo el curso y
+001 a la 028. **No existen la 018 ni la 024** (se saltan). En total se crean
+63 tablas, todas con RLS. La base arranca vacía, salvo el curso y
 las 5 lecciones de aprendizaje que siembra la 009.
 
 | Archivo | Contenido |
@@ -40,6 +40,7 @@ las 5 lecciones de aprendizaje que siembra la 009.
 | `025_todo_gratis_usuarios.sql` | Todo gratis para usuarios: cursos de TrainingHub sin plan requerido y `submit_training_command()` sin chequeo de plan. Idempotente. Después de la 023. |
 | `026_pagos_organizadores_orders.sql` | Pagos de organizador con la API de Orders: planes `organizador_*` en los CHECK, `mp_order_id` en `subscriptions`/`payment_events` con unicidad por order. Idempotente. Después de la 025. |
 | `027_seguridad_critica.sql` | Paquete crítico: sin auto-desbaneo, vista `profiles_public`, DM rechazado que bloquea + `user_blocks`, panel atado a sesión con aal2 en servidor, `is_admin()` detrás del panel, Storage sin enumeración con cuota y control de baneo. Idempotente. Después de la 026; correrla antes de desplegar el cliente que la usa. |
+| `028_casos_aprender.sql` | Aprender por casos reales: nivel experto, columnas de caso, tareas e insignias validadas en servidor, pistas graduales y semilla del caso modelo Heartbleed. Idempotente. Después de la 027; correrla antes de desplegar el cliente que la usa. |
 
 ### Cómo aplicarlas
 

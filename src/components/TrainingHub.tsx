@@ -18,6 +18,7 @@ import {
 import {
   getTrainingClient,
   levelDbToLabel,
+  levelLabelToDb,
   loadTrainingActivityDates,
   loadTrainingBadges,
   loadTrainingTaskProgress,
@@ -53,6 +54,8 @@ type LearningState = {
 const DEMO_LAB_IDS = [
   "caso-heartbleed",
   "caso-shellshock",
+  "caso-log4shell",
+  "caso-eternalblue",
   "linux-basics",
   "git-review",
   "log4shell-review",
@@ -698,7 +701,7 @@ export function TrainingHub() {
         ? {
             id: demoCaseData.slug, course_id: "demo", slug: demoCaseData.slug,
             title: selectedLab.title, category: selectedLab.category,
-            objective: selectedLab.objective, level: "principiante",
+            objective: selectedLab.objective, level: levelLabelToDb(selectedLab.level),
             duration_minutes: demoCaseData.duration_minutes, order_index: demoCaseData.order_index,
             total_steps: demoCaseData.commands.length,
             hints: demoCaseData.commands.map((c) => c.hints[0]),

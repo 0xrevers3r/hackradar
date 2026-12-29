@@ -80,7 +80,7 @@ invitación de equipo se crea igual y el código se muestra una
 sola vez como respaldo manual.
 
 La base de datos se crea aplicando las migraciones de
-`supabase/migrations/` en orden numérico (001–029; no existen
+`supabase/migrations/` en orden numérico (001–030; no existen
 la 018 ni la 024) en tu proyecto Supabase. El orden, las dependencias, la
 idempotencia y **cómo designar al primer administrador** de una
 instalación nueva están en
@@ -131,7 +131,7 @@ hackradar/
 │           └── service.ts    # Cliente de servicio (solo servidor)
 └── supabase/
     ├── README.md             # Orden de migraciones y primer admin
-    └── migrations/           # 001_base … 029 (sin 018 ni 024)
+    └── migrations/           # 001_base … 030 (sin 018 ni 024)
 ```
 
 ## Convenciones
@@ -190,7 +190,7 @@ real: sidebar ≥1024px, barra inferior en móvil, área segura con
   `createClient()` (async) en `src/lib/supabase/server.ts`.
   Ambos toleran que falten las variables (avisan y usan valores
   neutros) para no romper el build.
-- Las migraciones viven en `supabase/migrations/` (001–029, sin
+- Las migraciones viven en `supabase/migrations/` (001–030, sin
   la 018 ni la 024; 63 tablas, todas con RLS): moderación (015),
   ocultamiento y handles reservados (016), solicitudes de
   mensajes (017), invitaciones de administrador (019), notas

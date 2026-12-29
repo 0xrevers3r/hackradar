@@ -37,7 +37,10 @@
 
 import { getPaymentsConfig } from "@/lib/payments/config";
 import { getPaymentsProvider } from "@/lib/payments/index";
-import { verifyWebhookSignature } from "@/lib/payments/mercadopago";
+import {
+  normalizeOrderId,
+  verifyWebhookSignature,
+} from "@/lib/payments/mercadopago";
 import { parseExternalReference } from "@/lib/payments/types";
 import { applyOrderEffect } from "@/lib/payments/webhookEffect";
 import type { OrderInfo } from "@/lib/payments/types";
@@ -113,10 +116,14 @@ export async function POST(request: Request) {
 
   /* La order se vuelve a leer desde la API (nunca se confía en el
      cuerpo). Se lee antes de la comprobación de duplicado: en un
-     reintento el efecto se vuelve a aplicar de forma segura. */
+     reintento el efecto se vuelve a aplicar de forma segura. El id
+     se normaliza a mayúsculas solo para esta relectura: el
+     simulador del panel puede mandar el data.id en minúsculas y la
+     API solo conoce el id real en mayúsculas (ORDTST...). La firma
+     ya se verificó arriba con el data.id tal como llegó. */
   let order: OrderInfo;
   try {
-    order = await provider.getOrder(orderId);
+    order = await provider.getOrder(normalizeOrderId(orderId));
   } catch {
     return Response.json(
       { error: "provider_error", message: "No se pudo leer la order." },

@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   buildOrderBody,
+  normalizeOrderId,
   parseOrder,
   verifyWebhookSignature,
 } from "@/lib/payments/mercadopago";
@@ -172,5 +173,24 @@ describe("verifyWebhookSignature", () => {
         "ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
       ),
     ).resolves.toBe(false);
+  });
+});
+
+describe("normalizeOrderId (relectura de la order en la API)", () => {
+  it("id de order en minúsculas (simulador) pasa a mayúsculas", () => {
+    expect(normalizeOrderId("ordtst01mb03gwv9mev259cs7d95t71f")).toBe(
+      "ORDTST01MB03GWV9MEV259CS7D95T71F",
+    );
+    expect(normalizeOrderId("Ord01KS5AJ6HTK2HRQ3XJ3C2JCKP9")).toBe(
+      "ORD01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
+    );
+  });
+
+  it("id real en mayúsculas y ids que no son de order no cambian", () => {
+    expect(normalizeOrderId("ORDTST01MB03GWV9MEV259CS7D95T71F")).toBe(
+      "ORDTST01MB03GWV9MEV259CS7D95T71F",
+    );
+    expect(normalizeOrderId("123456")).toBe("123456");
+    expect(normalizeOrderId("pago-abc")).toBe("pago-abc");
   });
 });

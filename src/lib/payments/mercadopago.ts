@@ -172,6 +172,19 @@ function timingSafeEqualHex(a: string, b: string): boolean {
 }
 
 /**
+ * Normaliza el id de order para releerla de la API: los ids reales
+ * son alfanuméricos en mayúsculas (ORD.../ORDTST...), pero el
+ * simulador del panel puede mandar el data.id en minúsculas y la
+ * API no encuentra la order así (502). Solo se toca el formato de
+ * order (empieza con "ord", sin importar caso); cualquier otro id
+ * se devuelve tal cual. La firma NO usa esto: se verifica con el
+ * data.id tal como llegó (ver verifyWebhookSignature).
+ */
+export function normalizeOrderId(orderId: string): string {
+  return /^ord/i.test(orderId) ? orderId.toUpperCase() : orderId;
+}
+
+/**
  * Verifica la firma de un webhook de Mercado Pago.
  * Cabeceras: `x-signature: ts=<ts>,v1=<hmac>` y `x-request-id`.
  * El mensaje firmado es `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`

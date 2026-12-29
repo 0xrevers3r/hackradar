@@ -43,7 +43,7 @@ backend.
 ### Base de datos
 
 Las migraciones viven en `supabase/migrations/` y se aplican en
-orden numérico (001–028; no existen la 018 ni la 024) en el SQL Editor de tu
+orden numérico (001–029; no existen la 018 ni la 024) en el SQL Editor de tu
 proyecto Supabase, o con la CLI de Supabase. El detalle —orden,
 dependencias, idempotencia y cómo designar al primer
 administrador— está en [`supabase/README.md`](supabase/README.md).
